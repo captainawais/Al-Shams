@@ -1,0 +1,41 @@
+[project]
+name = "alshams-erp-backend"
+version = "0.1.0"
+description = "Al Shams Traders ERP & Smart POS — Django REST API"
+requires-python = ">=3.11"
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+exclude = [".venv", "migrations", "staticfiles", "mediafiles"]
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "F",    # pyflakes
+    "I",    # isort — import ordering
+    "B",    # bugbear — likely bugs
+    "C4",   # comprehensions
+    "UP",   # pyupgrade
+    "DJ",   # Django-specific checks
+    "RUF",  # ruff-specific
+]
+ignore = [
+    # Django models legitimately use blank=True with null=True on text fields
+    # where "not provided" and "" mean the same thing to the business.
+    "DJ001",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Settings modules intentionally star-import and re-export.
+"config/settings/*.py" = ["F403", "F405"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["apps", "config"]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings.dev"
+python_files = ["test_*.py", "*_test.py"]
+addopts = "--reuse-db --strict-markers"
+testpaths = ["apps"]

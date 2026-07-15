@@ -1,0 +1,179 @@
+"""
+Catalog: categories, brands, units, and products.
+
+The unit model is the heart of the Karyana business rules — a product tracked in
+bags must know its bag weight, or the bag↔kilogram conversion the POS and
+inventory depend on is impossible.
+"""
+
+from __future__ import annotations
+
+from decimal import Decimal
+
+from django.conf import settings
+from django.core.validators import MinValueValidator
+from django.db import models
+
+from apps.core.models import BaseModel
+
+MONEY = {"max_digits": settings.MONEY_MAX_DIGITS, "decimal_places": settings.MONEY_DECIMAL_PLACES}
+QTY = {"max_digits": settings.QUANTITY_MAX_DIGITS, "decimal_places": settings.QUANTITY_DECIMAL_PLACES}
+
+
+class UnitType(models.TextChoices):
+    """Units traded in Pakistani grocery/wholesale."""
+
+    BAG = "bag", "Bag (Thaila)"
+    KILOGRAM = "kg", "Kilogram"
+    GRAM = "g", "Gram"
+    PIECE = "piece", "Piece"
+    PACKET = "packet", "Packet"
+    DOZEN = "dozen", "Dozen"
+    LITRE = "litre", "Litre"
+    CARTON = "carton", "Carton"
+
+
+class StockStatus(models.TextChoices):
+    IN_STOCK = "in_stock", "In Stock"
+    LOW_STOCK = "low_stock", "Low Stock"
+    OUT_OF_STOCK = "out_of_stock", "Out of Stock"
+
+
+class Category(BaseModel):
+    """Product category (Rice, Flour, Spices…)."""
+
+    name = models.CharField(max_length=120, unique=True, db_index=True)
+    description = models.TextField(blank=True, null=True)
+
+    class Meta:
+        db_table = "catalog_category"
+        ordering = ["name"]
+        verbose_name_plural = "categories"
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class Brand(BaseModel):
+    """Product brand / manufacturer (National, Dalda…)."""
+
+    name = models.CharField(max_length=120, unique=True, db_index=True)
+    description = models.TextField(blank=True, null=True)
+
+    class Meta:
+        db_table = "catalog_brand"
+        ordering = ["name"]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class Unit(BaseModel):
+    """A configurable unit of measure available when defining products."""
+
+    name = models.CharField(max_length=60, unique=True)
+    short_code = models.CharField(max_length=10)
+    unit_type = models.CharField(max_length=16, choices=UnitType.choices, default=UnitType.PIECE)
+    is_weight = models.BooleanField(
+        default=False,
+        help_text="Weight-based units participate in bag ↔ kilogram conversion.",
+    )
+
+    class Meta:
+        db_table = "catalog_unit"
+        ordering = ["name"]
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.short_code})"
+
+
+class Product(BaseModel):
+    """
+    A sellable product.
+
+    Stock is *not* stored here — it lives in `inventory.Stock`, per warehouse.
+    A single denormalised quantity on the product would be wrong the moment a
+    second warehouse exists, and would race under concurrent sales.
+    """
+
+    sku = models.CharField(max_length=40, unique=True, db_index=True, verbose_name="SKU")
+    name = models.CharField(max_length=150, db_index=True)
+    description = models.TextField(blank=True, null=True)
+
+    category = models.ForeignKey(
+        Category,
+        on_delete=models.PROTECT,  # never orphan a product by deleting its category
+        related_name="products",
+        null=True,
+        blank=True,
+    )
+    brand = models.ForeignKey(
+        Brand,
+        on_delete=models.PROTECT,
+        related_name="products",
+        null=True,
+        blank=True,
+    )
+
+    base_unit = models.CharField(
+        max_length=16,
+        choices=UnitType.choices,
+        default=UnitType.PIECE,
+        help_text="The unit stock is tracked in.",
+    )
+    bag_weight_kg = models.DecimalField(
+        **QTY,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(Decimal("0.001"))],
+        help_text="Weight of one bag in kg. Required when base_unit is 'bag'; "
+                  "enables selling loose kilograms from an opened bag.",
+    )
+
+    purchase_price = models.DecimalField(**MONEY, default=Decimal("0"), validators=[MinValueValidator(Decimal("0"))])
+    wholesale_price = models.DecimalField(**MONEY, default=Decimal("0"), validators=[MinValueValidator(Decimal("0"))])
+    retail_price = models.DecimalField(**MONEY, default=Decimal("0"), validators=[MinValueValidator(Decimal("0"))])
+
+    min_stock = models.DecimalField(
+        **QTY,
+        default=Decimal("0"),
+        validators=[MinValueValidator(Decimal("0"))],
+        help_text="Low-stock alerts trigger at or below this quantity.",
+    )
+
+    image = models.ImageField(upload_to="products/", blank=True, null=True)
+
+    class Meta:
+        db_table = "catalog_product"
+        ordering = ["name"]
+        indexes = [
+            models.Index(fields=["category", "is_active"]),
+            models.Index(fields=["name", "is_active"]),
+        ]
+        constraints = [
+            # A bag-tracked product without a bag weight cannot be converted to
+            # kilograms, which would silently corrupt stock on a loose sale.
+            # Enforced in the database so no code path can bypass it.
+            models.CheckConstraint(
+                condition=~models.Q(base_unit="bag") | models.Q(bag_weight_kg__gt=0),
+                name="product_bag_requires_weight",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(purchase_price__gte=0)
+                & models.Q(wholesale_price__gte=0)
+                & models.Q(retail_price__gte=0),
+                name="product_prices_non_negative",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.sku})"
+
+    @property
+    def is_bag_tracked(self) -> bool:
+        """Whether this product supports bag ↔ kilogram selling."""
+        return self.base_unit == UnitType.BAG and bool(self.bag_weight_kg)
+
+    def price_for(self, tier: str) -> Decimal:
+        """Unit price for a pricing tier ('retail' or 'wholesale')."""
+        return self.wholesale_price if tier == "wholesale" else self.retail_price

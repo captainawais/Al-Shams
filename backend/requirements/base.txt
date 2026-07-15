@@ -1,0 +1,37 @@
+# ---------------------------------------------------------------------------
+# Al Shams Traders ERP — core runtime dependencies
+# Pinned to compatible-release ranges (~=) so patch fixes are picked up without
+# surprise major upgrades. Regenerate a lock with `pip freeze` for deployment.
+# ---------------------------------------------------------------------------
+
+# Framework
+Django~=5.2
+djangorestframework~=3.16
+
+# Auth — SimpleJWT issues the access/refresh pair the frontend expects
+djangorestframework-simplejwt~=5.5
+
+# Database
+psycopg[binary]~=3.2
+
+# Image handling — required by ImageField (product photos, user avatars)
+Pillow~=11.1
+
+# Cross-origin requests from the Vite dev server / packaged desktop app
+django-cors-headers~=4.7
+
+# Filtering, search, and ordering on list endpoints
+django-filter~=25.1
+
+# Environment configuration (12-factor)
+django-environ~=0.12
+
+# Background jobs (backups, reminders, heavy reports)
+celery~=5.5
+redis~=5.2
+
+# Production server
+gunicorn~=23.0
+
+# Static file serving behind Nginx / in containers
+whitenoise~=6.9

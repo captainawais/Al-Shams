@@ -1,0 +1,5 @@
+# Production dependencies — installed on top of base.
+-r base.txt
+
+# Error tracking (configured via SENTRY_DSN; a no-op when unset)
+sentry-sdk~=2.20

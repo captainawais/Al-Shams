@@ -1,0 +1,16 @@
+# Development dependencies — installed on top of base.
+-r base.txt
+
+# Tests
+pytest~=8.3
+pytest-django~=4.9
+pytest-cov~=6.0
+factory-boy~=3.3
+
+# Quality
+ruff~=0.9
+django-stubs~=5.1
+
+# Developer experience
+django-extensions~=3.2
+ipython~=8.31
