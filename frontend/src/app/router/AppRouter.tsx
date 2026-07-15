@@ -9,8 +9,11 @@ import { PageLoader } from "@/components/common/PageLoader";
 
 // Real, code-split feature pages.
 const LoginPage = lazy(() => import("@/features/auth/pages/LoginPage"));
+const ForgotPasswordPage = lazy(() => import("@/features/auth/pages/ForgotPasswordPage"));
+const ResetPasswordPage = lazy(() => import("@/features/auth/pages/ResetPasswordPage"));
 const DashboardPage = lazy(() => import("@/features/dashboard/pages/DashboardPage"));
 const ProductsPage = lazy(() => import("@/features/products/pages/ProductsPage"));
+const ProductDetailPage = lazy(() => import("@/features/products/pages/ProductDetailPage"));
 const CategoriesPage = lazy(() => import("@/features/catalog/pages/CategoriesPage"));
 const BrandsPage = lazy(() => import("@/features/catalog/pages/BrandsPage"));
 const UnitsPage = lazy(() => import("@/features/catalog/pages/UnitsPage"));
@@ -56,14 +59,8 @@ export function AppRouter() {
           {/* Public */}
           <Route element={<AuthLayout />}>
             <Route path={paths.login} element={<LoginPage />} />
-            <Route
-              path={paths.forgotPassword}
-              element={
-                <div className="text-sm text-muted-foreground">
-                  Password recovery UI is part of the auth module scaffold.
-                </div>
-              }
-            />
+            <Route path={paths.forgotPassword} element={<ForgotPasswordPage />} />
+            <Route path={paths.resetPassword} element={<ResetPasswordPage />} />
           </Route>
 
           {/* Authenticated app */}
@@ -74,6 +71,7 @@ export function AppRouter() {
 
               <Route element={<ProtectedRoute permission={PERMISSIONS.PRODUCT_VIEW} />}>
                 <Route path={paths.products} element={<ProductsPage />} />
+                <Route path={paths.productDetail()} element={<ProductDetailPage />} />
                 <Route path={paths.categories} element={<CategoriesPage />} />
                 <Route path={paths.brands} element={<BrandsPage />} />
                 <Route path={paths.units} element={<UnitsPage />} />

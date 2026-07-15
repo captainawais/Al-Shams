@@ -5,6 +5,7 @@ import { dashboardMock } from "./dashboard.mock";
 import type {
   DashboardSummary,
   LowStockItem,
+  RecentPurchase,
   RecentSale,
   SalesTrendPoint,
   TopProduct,
@@ -26,6 +27,11 @@ export const dashboardService = {
 
   getRecentSales: (): Promise<RecentSale[]> =>
     env.useMocks ? dashboardMock.recentSales() : apiGet<RecentSale[]>(endpoints.dashboard.recentSales),
+
+  getRecentPurchases: (): Promise<RecentPurchase[]> =>
+    env.useMocks
+      ? dashboardMock.recentPurchases()
+      : apiGet<RecentPurchase[]>(endpoints.dashboard.recentPurchases),
 
   getLowStock: (): Promise<LowStockItem[]> =>
     env.useMocks ? dashboardMock.lowStock() : apiGet<LowStockItem[]>(endpoints.dashboard.lowStock),

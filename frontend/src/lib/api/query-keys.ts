@@ -32,6 +32,7 @@ export const queryKeys = {
     salesTrend: ["dashboard", "sales-trend"] as const,
     topProducts: ["dashboard", "top-products"] as const,
     recentSales: ["dashboard", "recent-sales"] as const,
+    recentPurchases: ["dashboard", "recent-purchases"] as const,
     lowStock: ["dashboard", "low-stock"] as const,
   },
   products: makeResourceKeys("products"),

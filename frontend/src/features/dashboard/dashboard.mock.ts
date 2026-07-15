@@ -1,6 +1,7 @@
 import type {
   DashboardSummary,
   LowStockItem,
+  RecentPurchase,
   RecentSale,
   SalesTrendPoint,
   TopProduct,
@@ -64,6 +65,15 @@ export const dashboardMock = {
       { id: 3, invoiceNo: "INV-24815", customer: "Al-Madina Traders", amount: 126400, paymentType: "credit", status: "unpaid", createdAt: new Date().toISOString() },
       { id: 4, invoiceNo: "INV-24814", customer: "Walk-in", amount: 8900, paymentType: "cash", status: "paid", createdAt: new Date().toISOString() },
       { id: 5, invoiceNo: "INV-24813", customer: "New Sabzi Mandi Shop", amount: 21750, paymentType: "cash", status: "paid", createdAt: new Date().toISOString() },
+    ]),
+
+  recentPurchases: (): Promise<RecentPurchase[]> =>
+    delay([
+      { id: 1, purchaseNo: "PO-3390", supplier: "Sona Rice Mills", amount: 176200, status: "partial", createdAt: "2026-07-14T09:12:00Z" },
+      { id: 2, purchaseNo: "PO-3389", supplier: "Sunridge Foods", amount: 91000, status: "paid", createdAt: "2026-07-12T14:30:00Z" },
+      { id: 3, purchaseNo: "PO-3388", supplier: "Dalda Foods", amount: 111050, status: "unpaid", createdAt: "2026-07-10T11:05:00Z" },
+      { id: 4, purchaseNo: "PO-3387", supplier: "National Foods", amount: 38400, status: "paid", createdAt: "2026-07-08T16:20:00Z" },
+      { id: 5, purchaseNo: "PO-3386", supplier: "Sona Rice Mills", amount: 200000, status: "paid", createdAt: "2026-07-05T10:45:00Z" },
     ]),
 
   lowStock: (): Promise<LowStockItem[]> =>

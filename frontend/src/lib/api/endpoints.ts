@@ -69,6 +69,7 @@ export const endpoints = {
     salesTrend: "/dashboard/sales-trend/",
     topProducts: "/dashboard/top-products/",
     recentSales: "/dashboard/recent-sales/",
+    recentPurchases: "/dashboard/recent-purchases/",
     lowStock: "/dashboard/low-stock/",
   },
   reports: {

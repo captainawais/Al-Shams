@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Package } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Eye, Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { CrudPage } from "@/components/common/CrudPage";
@@ -7,6 +8,7 @@ import type { DataTableColumn } from "@/components/common/DataTable";
 import { useListControls } from "@/hooks/use-list-controls";
 import { formatCurrency, formatNumber } from "@/lib/utils/format";
 import { UNITS } from "@/constants/units";
+import { paths } from "@/app/router/paths";
 import { productHooks } from "@/features/products/hooks";
 import { ProductFormDialog } from "@/features/products/components/ProductFormDialog";
 import type { Product, ProductInput, StockStatus } from "@/features/products/types";
@@ -76,6 +78,7 @@ const columns: DataTableColumn<Product>[] = [
 
 /** Product catalog with search, status filtering, pagination, and full CRUD. */
 export default function ProductsPage() {
+  const navigate = useNavigate();
   const [status, setStatus] = useState<StockStatus | "all">("all");
   const { search, setSearch, setPage, filters } = useListControls({
     extra: { status: status === "all" ? undefined : status },
@@ -101,6 +104,10 @@ export default function ProductsPage() {
       onPageChange={setPage}
       searchPlaceholder="Search by name or SKU…"
       getRowLabel={(p) => p.name}
+      onRowClick={(p) => navigate(paths.productDetail(p.id))}
+      extraRowActions={(p) => [
+        { label: "View details", icon: <Eye />, onClick: () => navigate(paths.productDetail(p.id)) },
+      ]}
       toolbarExtra={
         <div className="flex flex-wrap gap-1">
           {STATUS_FILTERS.map((filter) => (

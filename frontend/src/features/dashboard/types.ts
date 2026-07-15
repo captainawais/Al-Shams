@@ -44,6 +44,16 @@ export interface RecentSale {
   createdAt: string;
 }
 
+/** Recent purchase entry for the activity table. */
+export interface RecentPurchase {
+  id: ID;
+  purchaseNo: string;
+  supplier: string;
+  amount: number;
+  status: "paid" | "partial" | "unpaid";
+  createdAt: string;
+}
+
 /** Low-stock alert row. */
 export interface LowStockItem {
   id: ID;

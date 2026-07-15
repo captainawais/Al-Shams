@@ -14,6 +14,7 @@ import { paths } from "@/app/router/paths";
 import { customerHooks } from "@/features/customers/hooks";
 import { CustomerFormDialog } from "@/features/customers/components/CustomerFormDialog";
 import { CustomerProfileTab } from "@/features/customers/components/CustomerProfileTab";
+import { CustomerInvoicesTab } from "@/features/customers/components/CustomerInvoicesTab";
 import { CustomerLedgerTab } from "@/features/customers/components/CustomerLedgerTab";
 import { CustomerTimelineTab } from "@/features/customers/components/CustomerTimelineTab";
 import { STATUS_META } from "@/features/customers/constants";
@@ -119,11 +120,15 @@ export default function CustomerDetailPage() {
       <Tabs defaultValue="profile">
         <TabsList>
           <TabsTrigger value="profile">Profile</TabsTrigger>
+          <TabsTrigger value="invoices">Invoices</TabsTrigger>
           <TabsTrigger value="ledger">Ledger</TabsTrigger>
           <TabsTrigger value="timeline">Timeline</TabsTrigger>
         </TabsList>
         <TabsContent value="profile">
           <CustomerProfileTab customer={customer} />
+        </TabsContent>
+        <TabsContent value="invoices">
+          <CustomerInvoicesTab customerId={customer.id} />
         </TabsContent>
         <TabsContent value="ledger">
           <CustomerLedgerTab customerId={customer.id} />

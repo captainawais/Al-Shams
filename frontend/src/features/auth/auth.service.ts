@@ -52,12 +52,12 @@ export const authService = {
   },
 
   async forgotPassword(payload: ForgotPasswordRequest): Promise<void> {
-    if (env.useMocks) return;
+    if (env.useMocks) return authMock.forgotPassword();
     await apiPost(endpoints.auth.forgotPassword, payload);
   },
 
   async resetPassword(payload: ResetPasswordRequest): Promise<void> {
-    if (env.useMocks) return;
+    if (env.useMocks) return authMock.resetPassword(payload.token);
     await apiPost(endpoints.auth.resetPassword, payload);
   },
 };

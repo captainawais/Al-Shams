@@ -35,6 +35,13 @@ export function useRecentSales() {
   });
 }
 
+export function useRecentPurchases() {
+  return useQuery({
+    queryKey: queryKeys.dashboard.recentPurchases,
+    queryFn: dashboardService.getRecentPurchases,
+  });
+}
+
 export function useLowStock() {
   return useQuery({
     queryKey: queryKeys.dashboard.lowStock,

@@ -83,4 +83,23 @@ export const authMock = {
     currentUserId = null;
     return delay(undefined, 100);
   },
+
+  /**
+   * Always resolves, matching the real endpoint's behaviour: revealing whether
+   * an email is registered would allow account enumeration.
+   */
+  async forgotPassword(): Promise<void> {
+    return delay(undefined, 700);
+  },
+
+  async resetPassword(token: string): Promise<void> {
+    if (!token.trim()) {
+      throw new ApiError({
+        message: "This reset link is invalid or has expired.",
+        status: 400,
+        code: "invalid_token",
+      });
+    }
+    return delay(undefined, 700);
+  },
 };

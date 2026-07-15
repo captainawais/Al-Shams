@@ -9,11 +9,15 @@ import {
 } from "recharts";
 import {
   AlertTriangle,
+  ArrowDownLeft,
+  ArrowUpRight,
   Banknote,
   CreditCard,
   Package,
+  PackageX,
   ShoppingCart,
   TrendingUp,
+  Truck,
   Wallet,
 } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
@@ -28,10 +32,12 @@ import { useAuth } from "@/features/auth/auth-provider";
 import {
   useDashboardSummary,
   useLowStock,
+  useRecentPurchases,
   useRecentSales,
   useSalesTrend,
   useTopProducts,
 } from "@/features/dashboard/hooks";
+import { QuickActions } from "@/features/dashboard/components/QuickActions";
 
 /** Business overview: KPI cards, sales/purchases trend, and activity panels. */
 export default function DashboardPage() {
@@ -40,6 +46,7 @@ export default function DashboardPage() {
   const trend = useSalesTrend();
   const topProducts = useTopProducts();
   const recentSales = useRecentSales();
+  const recentPurchases = useRecentPurchases();
   const lowStock = useLowStock();
 
   const s = summary.data;
@@ -64,12 +71,33 @@ export default function DashboardPage() {
         <StatCard label="Today's Expenses" value={formatCurrency(s?.todayExpenses)} icon={Wallet} accent="warning" trend={s?.trends?.expenses} loading={summary.isLoading} />
       </div>
 
+      {/* Quick actions — the handful of things done dozens of times a day. */}
+      <QuickActions />
+
       {/* Secondary KPI row */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Cash Sales" value={formatCurrency(s?.cashSales)} icon={Banknote} accent="success" loading={summary.isLoading} />
         <StatCard label="Credit Sales" value={formatCurrency(s?.creditSales)} icon={CreditCard} accent="info" loading={summary.isLoading} />
-        <StatCard label="Pending Receivables" value={formatCurrency(s?.pendingReceivables)} icon={TrendingUp} accent="warning" loading={summary.isLoading} />
         <StatCard label="Inventory Value" value={formatCompactCurrency(s?.inventoryValue)} icon={Package} accent="primary" loading={summary.isLoading} />
+        <StatCard label="Out of Stock" value={s ? s.outOfStockCount : "—"} icon={PackageX} accent="destructive" loading={summary.isLoading} />
+      </div>
+
+      {/* Money owed, in both directions — what the owner chases every morning. */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <StatCard
+          label="Pending Recoveries (customers owe us)"
+          value={formatCurrency(s?.pendingReceivables)}
+          icon={ArrowDownLeft}
+          accent="warning"
+          loading={summary.isLoading}
+        />
+        <StatCard
+          label="Pending Supplier Payments (we owe)"
+          value={formatCurrency(s?.pendingPayables)}
+          icon={ArrowUpRight}
+          accent="destructive"
+          loading={summary.isLoading}
+        />
       </div>
 
       {/* Chart + low stock */}
@@ -182,27 +210,64 @@ export default function DashboardPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Top Selling Products</CardTitle>
+            <CardTitle>Recent Purchases</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3">
-            {topProducts.isLoading &&
-              Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}
-            {!topProducts.isLoading &&
-              topProducts.data?.map((product, index) => (
-                <div key={product.id} className="flex items-center gap-3">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-md bg-muted text-xs font-semibold text-muted-foreground">
-                    {index + 1}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-foreground">{product.name}</p>
-                    <p className="text-xs text-muted-foreground">{formatNumber(product.unitsSold)} units</p>
+          <CardContent className="space-y-2">
+            {recentPurchases.isLoading &&
+              Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}
+            {!recentPurchases.isLoading && recentPurchases.data?.length === 0 && (
+              <EmptyState title="No purchases yet" description="Recorded supplier bills will appear here." className="border-0 py-8" />
+            )}
+            {!recentPurchases.isLoading &&
+              recentPurchases.data?.map((purchase) => (
+                <div key={purchase.id} className="flex items-center justify-between rounded-lg px-2 py-2.5 transition-colors hover:bg-muted/50">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-info/12 text-info">
+                      <Truck className="h-4 w-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-foreground">{purchase.supplier}</p>
+                      <p className="text-xs text-muted-foreground">{purchase.purchaseNo}</p>
+                    </div>
                   </div>
-                  <p className="text-sm font-semibold text-foreground tabular-nums">{formatCompactCurrency(product.revenue)}</p>
+                  <div className="text-right">
+                    <p className="text-sm font-semibold text-foreground tabular-nums">{formatCurrency(purchase.amount)}</p>
+                    <Badge
+                      variant={purchase.status === "paid" ? "success" : purchase.status === "partial" ? "warning" : "destructive"}
+                      className="mt-0.5"
+                    >
+                      {purchase.status}
+                    </Badge>
+                  </div>
                 </div>
               ))}
           </CardContent>
         </Card>
       </div>
+
+      {/* Top sellers span the full width so the ranking reads as one list. */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Top Selling Products</CardTitle>
+        </CardHeader>
+        <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {topProducts.isLoading &&
+            Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}
+          {!topProducts.isLoading &&
+            topProducts.data?.map((product, index) => (
+              <div key={product.id} className="flex items-center gap-3 rounded-lg border border-border p-3">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-muted text-xs font-semibold text-muted-foreground">
+                  {index + 1}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-foreground">{product.name}</p>
+                  <p className="text-xs text-muted-foreground">{formatNumber(product.unitsSold)} units</p>
+                </div>
+                <p className="text-sm font-semibold text-foreground tabular-nums">{formatCompactCurrency(product.revenue)}</p>
+              </div>
+            ))}
+        </CardContent>
+      </Card>
     </div>
   );
 }
