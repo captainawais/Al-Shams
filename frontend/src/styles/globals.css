@@ -1,0 +1,194 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Al Shams Traders ERP — global design tokens.
+ *
+ * Every color is expressed as raw HSL channels so Tailwind can compose them with
+ * opacity modifiers (e.g. bg-primary/10). Semantic tokens are defined once for
+ * the light theme (:root) and overridden for dark (.dark). Components must only
+ * ever reference the semantic tokens, never these raw values directly.
+ */
+@layer base {
+  :root {
+    --background: 210 40% 99%;
+    --foreground: 222 32% 12%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 222 32% 12%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 32% 12%;
+
+    /* Brand — Al Shams emerald */
+    --primary: 158 74% 30%;
+    --primary-foreground: 150 40% 98%;
+
+    --secondary: 210 40% 96%;
+    --secondary-foreground: 222 32% 18%;
+
+    --muted: 210 40% 96%;
+    --muted-foreground: 215 16% 47%;
+
+    --accent: 158 40% 94%;
+    --accent-foreground: 158 74% 22%;
+
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 98%;
+
+    --success: 142 71% 40%;
+    --success-foreground: 0 0% 100%;
+
+    --warning: 38 92% 50%;
+    --warning-foreground: 30 40% 12%;
+
+    --info: 214 84% 56%;
+    --info-foreground: 0 0% 100%;
+
+    --border: 214 20% 90%;
+    --input: 214 20% 90%;
+    --ring: 158 74% 30%;
+
+    --radius: 0.625rem;
+
+    /* Sidebar surface — a deep brand slate that reads premium in both themes */
+    --sidebar: 222 34% 11%;
+    --sidebar-foreground: 210 30% 82%;
+    --sidebar-accent: 158 64% 34%;
+    --sidebar-accent-foreground: 0 0% 100%;
+    --sidebar-border: 222 24% 20%;
+  }
+
+  .dark {
+    --background: 222 32% 8%;
+    --foreground: 210 30% 92%;
+
+    --card: 222 30% 11%;
+    --card-foreground: 210 30% 92%;
+
+    --popover: 222 30% 11%;
+    --popover-foreground: 210 30% 92%;
+
+    --primary: 158 64% 44%;
+    --primary-foreground: 158 90% 8%;
+
+    --secondary: 217 24% 18%;
+    --secondary-foreground: 210 30% 92%;
+
+    --muted: 217 24% 16%;
+    --muted-foreground: 215 18% 60%;
+
+    --accent: 217 24% 18%;
+    --accent-foreground: 158 64% 60%;
+
+    --destructive: 0 62% 50%;
+    --destructive-foreground: 0 0% 98%;
+
+    --success: 142 64% 45%;
+    --success-foreground: 0 0% 100%;
+
+    --warning: 38 92% 55%;
+    --warning-foreground: 30 40% 10%;
+
+    --info: 214 84% 60%;
+    --info-foreground: 0 0% 100%;
+
+    --border: 217 24% 20%;
+    --input: 217 24% 22%;
+    --ring: 158 64% 44%;
+
+    --sidebar: 222 38% 7%;
+    --sidebar-foreground: 210 26% 78%;
+    --sidebar-accent: 158 64% 40%;
+    --sidebar-accent-foreground: 0 0% 100%;
+    --sidebar-border: 222 26% 16%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "rlig" 1, "calt" 1, "ss01" 1;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Numeric alignment in tables/ledgers — tabular figures keep columns tidy. */
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer components {
+  /* Refined scrollbar used by scrollable panels and the POS product grid. */
+  .custom-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--border)) transparent;
+  }
+  .custom-scrollbar::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  .custom-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background-color: hsl(var(--border));
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background-color: hsl(var(--muted-foreground) / 0.5);
+  }
+}
+
+/*
+ * Print rules.
+ *
+ * When a receipt/invoice is on screen (#pos-receipt), printing isolates just
+ * that node so the app chrome never reaches the paper. Roll printers are narrow,
+ * so the sheet is constrained to 80mm and forced to black-on-white for legibility
+ * on thermal stock.
+ */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  #pos-receipt,
+  #pos-receipt * {
+    visibility: visible;
+  }
+
+  #pos-receipt {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 80mm;
+    max-width: 80mm;
+    padding: 4mm;
+    border: 0 !important;
+    color: #000 !important;
+    background: #fff !important;
+    font-size: 12px;
+  }
+
+  #pos-receipt * {
+    color: #000 !important;
+    background: transparent !important;
+  }
+
+  @page {
+    margin: 0;
+  }
+}

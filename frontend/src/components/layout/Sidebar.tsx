@@ -1,0 +1,116 @@
+import { NavLink } from "react-router-dom";
+import { Sun, X } from "lucide-react";
+import { NAVIGATION } from "@/constants/navigation";
+import { useAuth } from "@/features/auth/auth-provider";
+import { cn } from "@/lib/utils/cn";
+import { env } from "@/config/env";
+import { APP_VERSION } from "@/constants/app";
+import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
+
+interface SidebarProps {
+  /** Mobile drawer open state. */
+  open: boolean;
+  onClose: () => void;
+}
+
+/**
+ * Primary navigation. Renders the permission-filtered {@link NAVIGATION} model,
+ * highlights the active route, and collapses into a drawer on small screens.
+ */
+export function Sidebar({ open, onClose }: SidebarProps) {
+  const { can } = useAuth();
+
+  const sections = NAVIGATION.map((section) => ({
+    ...section,
+    items: section.items.filter((item) => can(item.permission)),
+  })).filter((section) => section.items.length > 0);
+
+  return (
+    <>
+      {/* Mobile backdrop */}
+      {open && (
+        <div
+          className="fixed inset-0 z-40 bg-black/50 lg:hidden"
+          onClick={onClose}
+          aria-hidden="true"
+        />
+      )}
+
+      <aside
+        className={cn(
+          "fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-sidebar text-sidebar-foreground transition-transform duration-200 lg:static lg:translate-x-0",
+          open ? "translate-x-0" : "-translate-x-full"
+        )}
+      >
+        {/* Brand */}
+        <div className="flex h-16 items-center justify-between gap-2 border-b border-sidebar-border px-5">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-sidebar-accent text-sidebar-accent-foreground">
+              <Sun className="h-5 w-5" />
+            </div>
+            <div className="leading-tight">
+              <p className="text-sm font-semibold text-white">{env.appName}</p>
+              <p className="text-[11px] text-sidebar-foreground/70">ERP &amp; Smart POS</p>
+            </div>
+          </div>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="text-sidebar-foreground hover:bg-white/10 hover:text-white lg:hidden"
+            onClick={onClose}
+            aria-label="Close menu"
+          >
+            <X className="h-5 w-5" />
+          </Button>
+        </div>
+
+        {/* Navigation */}
+        <ScrollArea className="flex-1 px-3 py-4">
+          <nav className="space-y-6">
+            {sections.map((section) => (
+              <div key={section.title}>
+                <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-sidebar-foreground/50">
+                  {section.title}
+                </p>
+                <ul className="space-y-1">
+                  {section.items.map((item) => (
+                    <li key={item.to}>
+                      <NavLink
+                        to={item.to}
+                        end={item.to === "/"}
+                        onClick={onClose}
+                        className={({ isActive }) =>
+                          cn(
+                            "group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                            isActive
+                              ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                              : "text-sidebar-foreground/80 hover:bg-white/5 hover:text-white"
+                          )
+                        }
+                      >
+                        <item.icon className="h-[18px] w-[18px] shrink-0" />
+                        <span className="truncate">{item.label}</span>
+                        {item.badge && (
+                          <span className="ml-auto rounded-full bg-sidebar-accent px-2 py-0.5 text-[10px] font-semibold text-sidebar-accent-foreground">
+                            {item.badge}
+                          </span>
+                        )}
+                      </NavLink>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </nav>
+        </ScrollArea>
+
+        <div className="border-t border-sidebar-border p-4">
+          <p className="text-[11px] text-sidebar-foreground/50">
+            v{APP_VERSION} · © {new Date().getFullYear()} {env.appName}
+          </p>
+        </div>
+      </aside>
+    </>
+  );
+}
