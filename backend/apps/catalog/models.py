@@ -130,9 +130,13 @@ class Product(BaseModel):
                   "enables selling loose kilograms from an opened bag.",
     )
 
-    purchase_price = models.DecimalField(**MONEY, default=Decimal("0"), validators=[MinValueValidator(Decimal("0"))])
-    wholesale_price = models.DecimalField(**MONEY, default=Decimal("0"), validators=[MinValueValidator(Decimal("0"))])
-    retail_price = models.DecimalField(**MONEY, default=Decimal("0"), validators=[MinValueValidator(Decimal("0"))])
+    # Prices are quoted per `base_unit` (per bag for rice, per kg for loose
+    # sugar). Other units are derived, so a price cannot disagree with itself.
+    _NON_NEGATIVE = [MinValueValidator(Decimal("0"))]
+
+    purchase_price = models.DecimalField(**MONEY, default=Decimal("0"), validators=_NON_NEGATIVE)
+    wholesale_price = models.DecimalField(**MONEY, default=Decimal("0"), validators=_NON_NEGATIVE)
+    retail_price = models.DecimalField(**MONEY, default=Decimal("0"), validators=_NON_NEGATIVE)
 
     min_stock = models.DecimalField(
         **QTY,
@@ -174,6 +178,29 @@ class Product(BaseModel):
         """Whether this product supports bag ↔ kilogram selling."""
         return self.base_unit == UnitType.BAG and bool(self.bag_weight_kg)
 
+    @property
+    def is_weight_based(self) -> bool:
+        """Whether stock is measured by weight (canonical unit = kilograms)."""
+        return self.base_unit in {UnitType.BAG, UnitType.KILOGRAM, UnitType.GRAM}
+
+    @property
+    def min_stock_canonical(self) -> Decimal:
+        """
+        `min_stock` in the canonical stock unit.
+
+        min_stock is entered the way the shopkeeper thinks ("reorder at 20
+        bags") but stock is stored canonically (kg). Comparing the two directly
+        would silently misreport status — 59.25 kg is 1.5 bags, which is *below*
+        a 20-bag threshold even though 59.25 > 20 as bare numbers.
+        """
+        if not self.is_weight_based:
+            return self.min_stock
+        if self.base_unit == UnitType.BAG:
+            return self.min_stock * (self.bag_weight_kg or Decimal("0"))
+        if self.base_unit == UnitType.GRAM:
+            return self.min_stock / Decimal("1000")
+        return self.min_stock  # already kilograms
+
     def price_for(self, tier: str) -> Decimal:
-        """Unit price for a pricing tier ('retail' or 'wholesale')."""
+        """Price of one `base_unit` for a pricing tier ('retail' or 'wholesale')."""
         return self.wholesale_price if tier == "wholesale" else self.retail_price

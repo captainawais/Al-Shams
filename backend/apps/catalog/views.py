@@ -14,6 +14,7 @@ from apps.catalog.serializers import (
     UnitSerializer,
 )
 from apps.core.permissions import HasReadWritePermission
+from apps.inventory.queries import min_stock_canonical
 
 
 class CategoryViewSet(viewsets.ModelViewSet):
@@ -88,19 +89,21 @@ class ProductViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         # select_related avoids a query per row for category/brand names;
         # the stock annotation avoids one per row for the quantity.
-        queryset = (
-            Product.objects.select_related("category", "brand")
-            .annotate(total_stock=Sum("stock_entries__quantity"))
+        queryset = Product.objects.select_related("category", "brand").annotate(
+            total_stock=Sum("stock_entries__quantity"),
+            # min_stock is entered in base units (bags) but stock is canonical
+            # (kg), so it must be converted before any comparison.
+            threshold=min_stock_canonical(),
         )
 
         # `status` is derived, so it cannot be a plain filterset field — it is
-        # translated into a comparison against each product's own min_stock.
+        # translated into a comparison against each product's own threshold.
         status = self.request.query_params.get("status")
         if status == "out_of_stock":
             queryset = queryset.filter(Q(total_stock__lte=0) | Q(total_stock__isnull=True))
         elif status == "low_stock":
-            queryset = queryset.filter(total_stock__gt=0, total_stock__lte=F("min_stock"))
+            queryset = queryset.filter(total_stock__gt=0, total_stock__lte=F("threshold"))
         elif status == "in_stock":
-            queryset = queryset.filter(total_stock__gt=F("min_stock"))
+            queryset = queryset.filter(total_stock__gt=F("threshold"))
 
         return queryset

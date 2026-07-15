@@ -4,12 +4,13 @@ import type { MockListParams } from "@/lib/api/mock-store";
 import type { StockStatus } from "@/features/products/types";
 
 /**
- * A product's stock position in a warehouse.
+ * A product's stock position in a warehouse — ONE inventory, ONE number.
  *
- * For bag-tracked goods the position is split into whole bags plus the loose
- * kilograms left in an opened bag. Django owns the conversion arithmetic
- * (selling 5kg from a 40kg bag opens a bag and leaves 35kg loose); the frontend
- * displays the position and captures adjustments.
+ * `quantity` is the canonical quantity: **kilograms** for weight products, a
+ * plain count otherwise. Bags are never stored; `bags` / `loose_kg` /
+ * `loose_grams` are derived from `quantity` (by the backend, and identically by
+ * `lib/inventory/stock-engine.ts` for previews), which is what makes it
+ * impossible for the bag count and the weight to disagree.
  */
 export interface StockItem {
   id: ID;
@@ -20,12 +21,19 @@ export interface StockItem {
   warehouse_name: string;
   base_unit: UnitType;
   bag_weight_kg: number | null;
-  /** Whole, unopened bags on hand (null for non-bag products). */
+  /** Whether this position is measured by weight rather than counted. */
+  is_weight_based: boolean;
+  /** Whole unopened bags. Null when the product has no bag weight. */
   bags: number | null;
-  /** Loose kilograms from opened bags (null for non-bag products). */
+  /** Whole kilograms remaining after the full bags. */
   loose_kg: number | null;
-  /** Total quantity expressed in the product's base unit. */
+  /** Grams remaining after the whole kilograms. */
+  loose_grams: number | null;
+  /** Total weight in whole grams (weight products only). */
+  total_grams: number | null;
+  /** Canonical quantity: kilograms for weight products, else a count. */
   quantity: number;
+  /** Reorder threshold, quoted in the product's base unit. */
   min_stock: number;
   status: StockStatus;
   /** Valuation at purchase cost. */

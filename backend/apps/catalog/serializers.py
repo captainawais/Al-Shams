@@ -32,7 +32,10 @@ class BrandSerializer(AuditableModelMixin, serializers.ModelSerializer):
 class UnitSerializer(AuditableModelMixin, serializers.ModelSerializer):
     class Meta:
         model = Unit
-        fields = ("id", "name", "short_code", "unit_type", "is_weight", "is_active", "created_at", "updated_at")
+        fields = (
+            "id", "name", "short_code", "unit_type", "is_weight",
+            "is_active", "created_at", "updated_at",
+        )
         read_only_fields = ("id", "created_at", "updated_at")
 
 
@@ -68,7 +71,10 @@ class ProductSerializer(AuditableModelMixin, serializers.ModelSerializer):
             "min_stock", "stock", "status", "image_url",
             "is_active", "created_at", "updated_at",
         )
-        read_only_fields = ("id", "stock", "status", "category_name", "brand_name", "created_at", "updated_at")
+        read_only_fields = (
+            "id", "stock", "status", "category_name", "brand_name",
+            "created_at", "updated_at",
+        )
 
     def get_stock(self, obj: Product) -> Decimal:
         """
@@ -83,10 +89,14 @@ class ProductSerializer(AuditableModelMixin, serializers.ModelSerializer):
         return obj.stock_entries.aggregate(total=Sum("quantity"))["total"] or Decimal("0")
 
     def get_status(self, obj: Product) -> str:
+        """
+        Derived status. Compares against `min_stock_canonical`, not `min_stock`:
+        the threshold is entered in bags while stock is stored in kilograms.
+        """
         stock = self.get_stock(obj)
         if stock <= 0:
             return StockStatus.OUT_OF_STOCK
-        if stock <= obj.min_stock:
+        if stock <= obj.min_stock_canonical:
             return StockStatus.LOW_STOCK
         return StockStatus.IN_STOCK
 

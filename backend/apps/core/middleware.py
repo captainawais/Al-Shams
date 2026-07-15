@@ -18,15 +18,15 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from apps.accounts.models import User
 
-_current_user: ContextVar["User | None"] = ContextVar("current_user", default=None)
+_current_user: ContextVar[User | None] = ContextVar("current_user", default=None)
 
 
-def get_current_user() -> "User | None":
+def get_current_user() -> User | None:
     """The user acting in this request, or None (shell, Celery task, anonymous)."""
     return _current_user.get()
 
 
-def set_current_user(user: "User | None") -> None:
+def set_current_user(user: User | None) -> None:
     """Set the acting user — used by tests and Celery tasks that act as a user."""
     _current_user.set(user)
 

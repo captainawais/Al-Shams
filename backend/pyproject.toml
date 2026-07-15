@@ -25,6 +25,10 @@ ignore = [
     # Django models legitimately use blank=True with null=True on text fields
     # where "not provided" and "" mean the same thing to the business.
     "DJ001",
+    # Requires ClassVar on mutable class attributes. Django and DRF are built on
+    # plain class attributes (Meta.fields, permission_classes, search_fields),
+    # so this fires on idiomatic framework code rather than on real bugs.
+    "RUF012",
 ]
 
 [tool.ruff.lint.per-file-ignores]

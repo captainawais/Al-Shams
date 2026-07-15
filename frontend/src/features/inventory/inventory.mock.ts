@@ -1,6 +1,7 @@
 import { createMockStore, mockAudit, type MockListParams } from "@/lib/api/mock-store";
 import { UNIT_TYPES } from "@/constants/units";
 import type { Page } from "@/lib/api/types";
+import { describeStock, roundQuantity, toCanonical } from "@/lib/inventory/stock-engine";
 import { productStore } from "@/features/products/products.mock";
 import { deriveStatus } from "@/features/products/products.mock";
 import type {
@@ -36,24 +37,27 @@ export const warehouseStore = createMockStore<Warehouse, WarehouseInput>({
 });
 
 /**
- * Split a bag-tracked quantity into whole bags plus loose kilograms.
- * Mirrors the split the Django backend maintains, so the UI can be validated
- * against realistic positions before the API exists.
+ * Build live stock positions from the product catalog (default warehouse).
+ *
+ * `product.stock` is stored in the product's base unit (how the shopkeeper
+ * thinks), so it is converted to the canonical unit here — exactly as the real
+ * API returns it. Every derived field comes from the shared stock engine, so
+ * the mock and the backend cannot drift apart.
  */
-function splitBags(quantity: number, bagWeightKg: number | null) {
-  if (!bagWeightKg || bagWeightKg <= 0) return { bags: null, loose_kg: null };
-  const bags = Math.floor(quantity);
-  const fraction = quantity - bags;
-  return { bags, loose_kg: Math.round(fraction * bagWeightKg * 100) / 100 };
-}
-
-/** Build live stock positions from the product catalog (default warehouse). */
 function buildStockItems(): StockItem[] {
   return productStore.raw().map((product, index) => {
-    const isBag = product.base_unit === UNIT_TYPES.BAG;
-    // Give a couple of products a realistic opened-bag remainder.
-    const quantity = isBag && index % 3 === 0 ? product.stock + 0.4 : product.stock;
-    const { bags, loose_kg } = isBag ? splitBags(quantity, product.bag_weight_kg) : { bags: null, loose_kg: null };
+    const config = { baseUnit: product.base_unit, bagWeightKg: product.bag_weight_kg };
+
+    // Canonical quantity (kg for weight goods, a count otherwise).
+    let quantity = toCanonical(product.stock, product.base_unit, config);
+    // Leave a realistic opened-bag remainder on some rows: 16 kg out of a bag.
+    if (product.base_unit === UNIT_TYPES.BAG && index % 3 === 0) {
+      quantity = roundQuantity(quantity + 16);
+    }
+
+    const breakdown = describeStock(quantity, config);
+    const minStockCanonical = toCanonical(product.min_stock, product.base_unit, config);
+
     return {
       id: product.id,
       product_id: product.id,
@@ -63,15 +67,32 @@ function buildStockItems(): StockItem[] {
       warehouse_name: "Main Store",
       base_unit: product.base_unit,
       bag_weight_kg: product.bag_weight_kg,
-      bags,
-      loose_kg,
+      is_weight_based: breakdown.isWeightBased,
+      bags: breakdown.bags,
+      loose_kg: breakdown.looseKg,
+      loose_grams: breakdown.looseGrams,
+      total_grams: breakdown.totalGrams,
       quantity,
       min_stock: product.min_stock,
-      status: deriveStatus(quantity, product.min_stock),
-      stock_value: Math.round(quantity * product.purchase_price),
+      // Compared in canonical units — a raw comparison would misreport status.
+      status: deriveStatus(quantity, minStockCanonical),
+      stock_value: Math.round(quantity * pricePerCanonical(product)),
       last_movement_at: new Date().toISOString(),
     };
   });
+}
+
+/**
+ * Purchase price per canonical unit. `purchase_price` is quoted per base unit
+ * (per bag for rice) while quantity is canonical (kg), so valuing without this
+ * would price a 40 kg bag as if it were one kilogram.
+ */
+function pricePerCanonical(product: { base_unit: string; bag_weight_kg: number | null; purchase_price: number }): number {
+  if (product.base_unit === UNIT_TYPES.BAG && product.bag_weight_kg) {
+    return product.purchase_price / product.bag_weight_kg;
+  }
+  if (product.base_unit === UNIT_TYPES.GRAM) return product.purchase_price * 1000;
+  return product.purchase_price;
 }
 
 function delay<T>(value: T, ms = 350): Promise<T> {
@@ -152,17 +173,17 @@ export const inventoryMock = {
     const product = productStore.raw().find((p) => String(p.id) === String(input.product_id));
     if (!product) return Promise.reject(new Error("Product not found"));
 
-    // Convert loose kg back into base-unit terms for bag-tracked goods.
-    let deltaInBaseUnit = input.quantity;
-    if (
-      product.base_unit === UNIT_TYPES.BAG &&
-      input.unit === UNIT_TYPES.KILOGRAM &&
-      product.bag_weight_kg
-    ) {
-      deltaInBaseUnit = input.quantity / product.bag_weight_kg;
-    }
+    const config = { baseUnit: product.base_unit, bagWeightKg: product.bag_weight_kg };
 
-    const newStock = Math.max(0, Math.round((product.stock + deltaInBaseUnit) * 1000) / 1000);
+    // Conversion is delegated to the shared engine — the mock must never carry
+    // its own copy of the bag/kg/g rule, or it would drift from the backend.
+    const deltaCanonical = toCanonical(input.quantity, input.unit, config);
+    const currentCanonical = toCanonical(product.stock, product.base_unit, config);
+    const newCanonical = Math.max(0, roundQuantity(currentCanonical + deltaCanonical));
+
+    // `product.stock` is held in base units, so convert the result back.
+    const kgPerBase = toCanonical(1, product.base_unit, config);
+    const newStock = roundQuantity(kgPerBase === 0 ? newCanonical : newCanonical / kgPerBase);
     product.stock = newStock;
     product.status = deriveStatus(newStock, product.min_stock);
 

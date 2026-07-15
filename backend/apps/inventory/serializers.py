@@ -13,7 +13,9 @@ from apps.inventory.models import AdjustmentReason, Stock, StockMovement, Wareho
 
 class WarehouseSerializer(AuditableModelMixin, serializers.ModelSerializer):
     product_count = serializers.IntegerField(read_only=True, default=0)
-    stock_value = serializers.DecimalField(max_digits=14, decimal_places=2, read_only=True, default=Decimal("0"))
+    stock_value = serializers.DecimalField(
+        max_digits=14, decimal_places=2, read_only=True, default=Decimal("0")
+    )
 
     class Meta:
         model = Warehouse
@@ -43,8 +45,13 @@ class StockSerializer(serializers.ModelSerializer):
         source="product.min_stock", max_digits=14, decimal_places=3, read_only=True
     )
 
+    # The bag / loose-kg / loose-gram split is derived by the model from the
+    # single canonical quantity, so these can never disagree with it.
     bags = serializers.IntegerField(read_only=True)
-    loose_kg = serializers.DecimalField(max_digits=14, decimal_places=2, read_only=True)
+    loose_kg = serializers.IntegerField(read_only=True)
+    loose_grams = serializers.IntegerField(read_only=True)
+    total_grams = serializers.IntegerField(read_only=True)
+    is_weight_based = serializers.BooleanField(read_only=True)
     status = serializers.CharField(read_only=True)
     stock_value = serializers.DecimalField(max_digits=14, decimal_places=2, read_only=True)
 
@@ -53,7 +60,8 @@ class StockSerializer(serializers.ModelSerializer):
         fields = (
             "id", "product_id", "sku", "product_name",
             "warehouse_id", "warehouse_name",
-            "base_unit", "bag_weight_kg", "bags", "loose_kg",
+            "base_unit", "bag_weight_kg", "is_weight_based",
+            "bags", "loose_kg", "loose_grams", "total_grams",
             "quantity", "min_stock", "status", "stock_value", "last_movement_at",
         )
 

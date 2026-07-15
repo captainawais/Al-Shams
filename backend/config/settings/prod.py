@@ -6,7 +6,7 @@ misconfigured deploy should refuse to boot rather than silently run with an
 insecure default.
 """
 
-from .base import *  # noqa: F403
+from .base import *
 from .base import env
 
 DEBUG = False
@@ -17,7 +17,7 @@ ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS")
 CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS")
 
 # Guard against shipping a SQLite database to production by accident.
-if "postgresql" not in DATABASES["default"]["ENGINE"]:  # noqa: F405
+if "postgresql" not in DATABASES["default"]["ENGINE"]:
     raise RuntimeError("Production requires PostgreSQL; check DATABASE_URL.")
 
 # --- Security ---------------------------------------------------------------

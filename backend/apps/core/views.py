@@ -22,7 +22,7 @@ def health_check(_request: Request) -> Response:
         with connection.cursor() as cursor:
             cursor.execute("SELECT 1")
             cursor.fetchone()
-    except Exception:  # noqa: BLE001 - any DB failure means "not ready"
+    except Exception:
         return Response(
             {"status": "unhealthy", "database": "unreachable"},
             status=status.HTTP_503_SERVICE_UNAVAILABLE,

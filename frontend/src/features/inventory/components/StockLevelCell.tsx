@@ -1,47 +1,47 @@
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatNumber } from "@/lib/utils/format";
-import { UNITS, UNIT_TYPES } from "@/constants/units";
+import { UNITS } from "@/constants/units";
+import { describeStock, formatStockBreakdown } from "@/lib/inventory/stock-engine";
 import type { StockItem } from "../types";
 
 /**
- * Renders a stock position.
+ * Renders a stock position the way a shopkeeper reads it: "1 bag + 19 kg + 250 g"
+ * rather than an abstract decimal.
  *
- * Bag-tracked goods show whole bags plus any loose kilograms from an opened
- * bag — the position a shopkeeper actually recognises ("12 bags + 15 kg"),
- * rather than an abstract decimal. Non-bag goods show a plain quantity.
+ * The split is derived from the single canonical quantity via the shared stock
+ * engine — this component performs no arithmetic of its own, so it cannot
+ * disagree with the backend or with any other screen.
  */
 export function StockLevelCell({ item }: { item: StockItem }) {
-  const isBagTracked = item.base_unit === UNIT_TYPES.BAG && item.bag_weight_kg;
+  const breakdown = describeStock(item.quantity, {
+    baseUnit: item.base_unit,
+    bagWeightKg: item.bag_weight_kg,
+  });
 
-  if (!isBagTracked) {
+  // Counted goods (piece, packet, dozen…) have no weight dimension.
+  if (!breakdown.isWeightBased) {
     return (
       <span className="tabular-nums text-foreground">
-        {formatNumber(item.quantity)} {UNITS[item.base_unit]?.short}
+        {formatNumber(breakdown.quantity)} {UNITS[item.base_unit]?.short}
       </span>
     );
   }
 
-  const hasLoose = (item.loose_kg ?? 0) > 0;
-  const totalKg = Math.round(item.quantity * (item.bag_weight_kg ?? 0) * 100) / 100;
+  const summary = formatStockBreakdown(breakdown);
+  const bagIsOpen = (breakdown.looseKg ?? 0) > 0 || (breakdown.looseGrams ?? 0) > 0;
 
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span className="cursor-help tabular-nums text-foreground">
-          {formatNumber(item.bags ?? 0)} <span className="text-muted-foreground">bag</span>
-          {hasLoose && (
-            <>
-              {" + "}
-              {formatNumber(item.loose_kg ?? 0)} <span className="text-muted-foreground">kg</span>
-            </>
-          )}
-        </span>
+        <span className="cursor-help tabular-nums text-foreground">{summary}</span>
       </TooltipTrigger>
       <TooltipContent>
         <div className="space-y-0.5 text-xs">
-          <p>Bag weight: {item.bag_weight_kg} kg</p>
-          <p>Total weight: {formatNumber(totalKg)} kg</p>
-          {hasLoose && <p className="text-warning">1 bag is open ({item.loose_kg} kg left)</p>}
+          {item.bag_weight_kg && <p>Bag weight: {item.bag_weight_kg} kg</p>}
+          <p>Total: {formatNumber(breakdown.totalKg ?? 0)} kg ({formatNumber(breakdown.totalGrams ?? 0)} g)</p>
+          {breakdown.bags !== null && bagIsOpen && (
+            <p className="text-warning">1 bag is open</p>
+          )}
         </div>
       </TooltipContent>
     </Tooltip>

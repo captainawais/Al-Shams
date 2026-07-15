@@ -1,4 +1,6 @@
-import { defineConfig } from "vite";
+// Imported from vitest/config (a superset of vite's) so the `test` block below
+// is type-checked rather than rejected as an unknown key.
+import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import path from "node:path";
 
@@ -20,6 +22,12 @@ export default defineConfig({
   },
   preview: {
     port: 4173,
+  },
+  // Unit tests for pure business logic (the stock engine, cart maths). These
+  // guard the arithmetic that money and inventory depend on.
+  test: {
+    environment: "node",
+    include: ["src/**/*.test.ts"],
   },
   build: {
     outDir: "dist",

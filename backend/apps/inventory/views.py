@@ -11,6 +11,7 @@ from apps.accounts.constants import Permission
 from apps.core.permissions import HasPermission, HasReadWritePermission
 from apps.inventory import services
 from apps.inventory.models import Stock, StockMovement, Warehouse
+from apps.inventory.queries import min_stock_canonical
 from apps.inventory.serializers import (
     StockAdjustmentSerializer,
     StockMovementSerializer,
@@ -56,17 +57,21 @@ class StockViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
     ordering = ["product__name"]
 
     def get_queryset(self):
-        queryset = Stock.objects.select_related("product", "warehouse")
+        # `threshold` converts min_stock into the canonical unit; comparing
+        # against the raw column would misreport status (see queries.py).
+        queryset = Stock.objects.select_related("product", "warehouse").annotate(
+            threshold=min_stock_canonical("product__")
+        )
 
-        # Status is derived per product's own min_stock, so it is applied here
+        # Status is derived per product's own threshold, so it is applied here
         # rather than as a filterset field.
         stock_status = self.request.query_params.get("status")
         if stock_status == "out_of_stock":
             queryset = queryset.filter(quantity__lte=0)
         elif stock_status == "low_stock":
-            queryset = queryset.filter(quantity__gt=0, quantity__lte=F("product__min_stock"))
+            queryset = queryset.filter(quantity__gt=0, quantity__lte=F("threshold"))
         elif stock_status == "in_stock":
-            queryset = queryset.filter(quantity__gt=F("product__min_stock"))
+            queryset = queryset.filter(quantity__gt=F("threshold"))
 
         return queryset
 

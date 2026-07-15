@@ -31,40 +31,71 @@ STOCK_GUARDED_TYPES = frozenset({
 })
 
 
+GRAMS_PER_KG = Decimal("1000")
+
+#: Weight units. A weight product may be transacted in any of these.
+WEIGHT_UNITS = frozenset({UnitType.BAG, UnitType.KILOGRAM, UnitType.GRAM})
+
+
+def is_weight_based(product: Product) -> bool:
+    """Whether this product's stock is measured by weight rather than counted."""
+    return product.base_unit in WEIGHT_UNITS
+
+
+def canonical_unit(product: Product) -> str:
+    """
+    The unit stock is stored in.
+
+    ONE inventory, ONE number. For a weight product that number is **kilograms**
+    and a bag is only packaging; for counted goods it is the product's own unit.
+
+    Storing bags would be wrong: 500 g of a 40 kg bag is 0.0125 bags and 59.5 kg
+    is 1.4875 bags, which at 3dp rounds to 1.488 bags = 59.52 kg — a silent 20 g
+    drift on a single sale. Kilograms at 3dp are exact, because 0.001 kg IS one
+    gram. Bags are therefore always derived and can never disagree with weight.
+    """
+    return UnitType.KILOGRAM if is_weight_based(product) else product.base_unit
+
+
 def convert_to_base_unit(product: Product, quantity: Decimal, unit: str) -> Decimal:
     """
-    Express `quantity` of `unit` in the product's base unit.
+    Express `quantity` of `unit` in the product's canonical stock unit.
 
-    This is the bag ↔ kilogram rule the whole business depends on: selling 5 kg
-    of a 40 kg bag consumes 0.125 of a bag, leaving 0.875 (= 35 kg) loose.
+    This is the rule the whole business rests on, and why a cashier never
+    calculates anything: selling 500 g removes 0.5 from the kilogram stock;
+    selling one 40 kg bag removes 40.
 
     Raises BusinessRuleError rather than guessing when a conversion is not
     defined — silently assuming 1:1 would corrupt stock.
+
+    Mirrors `frontend/src/lib/inventory/stock-engine.ts`; this side is
+    authoritative for what is persisted.
     """
-    if unit == product.base_unit:
+    if not is_weight_based(product):
+        if unit != product.base_unit:
+            raise BusinessRuleError(
+                f"{product.name} is counted in {product.base_unit} and cannot be measured in {unit}.",
+                code="not_weight_based",
+            )
         return quantity
 
-    # kg out of a bag-tracked product -> fraction of a bag.
-    if unit == UnitType.KILOGRAM and product.base_unit == UnitType.BAG:
-        if not product.bag_weight_kg:
-            raise BusinessRuleError(
-                f"{product.name} is sold by bag but has no bag weight set, so kilograms "
-                f"cannot be converted. Set its bag weight first.",
-                code="missing_bag_weight",
-            )
-        return quantity / product.bag_weight_kg
+    if unit == UnitType.KILOGRAM:
+        return quantity
 
-    # bags of a kg-tracked product -> kilograms.
-    if unit == UnitType.BAG and product.base_unit == UnitType.KILOGRAM:
+    if unit == UnitType.GRAM:
+        return quantity / GRAMS_PER_KG
+
+    if unit == UnitType.BAG:
         if not product.bag_weight_kg:
             raise BusinessRuleError(
-                f"{product.name} has no bag weight set, so bags cannot be converted to kilograms.",
+                f"{product.name} has no bag weight set, so bags cannot be converted to weight. "
+                f"Set its bag weight first.",
                 code="missing_bag_weight",
             )
         return quantity * product.bag_weight_kg
 
     raise BusinessRuleError(
-        f"Cannot convert {unit} to {product.base_unit} for {product.name}.",
+        f"Cannot convert {unit} to kilograms for {product.name}.",
         code="unsupported_unit_conversion",
     )
 
