@@ -3,8 +3,9 @@
 A commercial ERP and Point-of-Sale platform built for Pakistan's Karyana stores,
 Gala Mandi, rice and flour shops, wholesale grocers, and general stores.
 
-> **Status:** Frontend is feature-complete and running against a swappable mock
-> data layer. Backend (Django + DRF + PostgreSQL) is next — see the roadmap below.
+> **Status:** Frontend is feature-complete against a swappable mock layer.
+> Backend is live for auth, catalog, and inventory — including the real
+> bag↔kilogram stock engine. See the roadmap below.
 
 ---
 
@@ -12,7 +13,7 @@ Gala Mandi, rice and flour shops, wholesale grocers, and general stores.
 
 ```
 Al-Shams/
-├── frontend/     React 19 + TypeScript + Vite  (complete)
+├── frontend/     React 19 + TypeScript + Vite   (feature-complete)
 ├── backend/      Django + DRF + PostgreSQL      (in progress)
 └── README.md     you are here
 ```
@@ -75,10 +76,35 @@ See [`frontend/README.md`](frontend/README.md) for the full module list and
 | Backend *(planned)* | Python, Django, Django REST Framework, PostgreSQL, Redis, Celery |
 | Infrastructure *(planned)* | Docker, Gunicorn, Nginx |
 
+## Quick start (backend)
+
+```bash
+cd backend
+python -m venv .venv
+.venv/Scripts/activate           # Windows;  source .venv/bin/activate on Unix
+pip install -r requirements/dev.txt
+cp .env.example .env             # USE_SQLITE=True runs without PostgreSQL
+python manage.py migrate
+python manage.py createsuperuser
+python manage.py runserver       # http://localhost:8000/api/v1/
+```
+
+See [`backend/README.md`](backend/README.md) for the architecture and error contract.
+
 ## Roadmap
 
 - [x] **1 — Frontend.** All modules, states, forms, tables, dialogs, filters, navigation.
 - [ ] **2 — Backend foundation.** Django + DRF apps, models, serializers, views, permissions, services.
+  - [x] Project, split settings, JWT auth, RBAC, error contract, health probe
+  - [x] `core` — base models, permissions, pagination, exception handling
+  - [x] `accounts` — User, roles, login/refresh/reset, user management
+  - [x] `catalog` — products, categories, brands, units
+  - [x] `inventory` — warehouses, stock, movements, **bag↔kg engine**
+  - [ ] `parties` — customers, suppliers, ledgers
+  - [ ] `sales` — invoices, POS checkout, returns
+  - [ ] `purchases` — bills, stock-in, returns
+  - [ ] `accounting` — expenses, income, cash book
+  - [ ] `reports`, `notifications`, `company`
 - [ ] **3 — Database design.** Normalised PostgreSQL schema with constraints, indexes, and audit fields.
 - [ ] **4 — Integration.** Point the frontend service layer at the real API and retire the mock adapter.
 - [ ] **5 — Packaging.** Docker Compose, deployment guide, and commercial documentation.
