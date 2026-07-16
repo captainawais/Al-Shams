@@ -1,0 +1,118 @@
+"""Company settings endpoints."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from pathlib import Path
+
+from django.conf import settings as django_settings
+from django.core.management import call_command
+from django.http import FileResponse
+from rest_framework import status, viewsets
+from rest_framework.decorators import action
+from rest_framework.response import Response
+
+from apps.accounts.constants import Permission
+from apps.company.models import Company
+from apps.company.serializers import CompanySerializer
+from apps.core.permissions import HasPermission, HasReadWritePermission
+
+BACKUP_DIR = Path(django_settings.BASE_DIR) / "backups"
+
+
+class CompanyViewSet(viewsets.ViewSet):
+    """/settings/company/ — company profile and settings (singleton)."""
+
+    permission_classes = [HasReadWritePermission]
+    read_permission = Permission.SETTINGS_VIEW
+    write_permission = Permission.SETTINGS_MANAGE
+
+    def list(self, request):
+        """Get company settings."""
+        company = Company.get_instance()
+        serializer = CompanySerializer(company)
+        return Response(serializer.data)
+
+    def retrieve(self, request, pk=None):
+        """Get company settings (alias for list)."""
+        company = Company.get_instance()
+        serializer = CompanySerializer(company)
+        return Response(serializer.data)
+
+    def update(self, request, pk=None):
+        """Update company settings."""
+        company = Company.get_instance()
+        serializer = CompanySerializer(company, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
+
+    def partial_update(self, request, pk=None):
+        """Partial update company settings."""
+        return self.update(request, pk)
+
+
+def _backup_record(path: Path) -> dict:
+    stat = path.stat()
+    return {
+        "id": path.name,
+        "created_at": _to_iso(stat.st_mtime),
+        "size_bytes": stat.st_size,
+        "kind": "manual",
+    }
+
+
+def _to_iso(timestamp: float) -> str:
+    return datetime.fromtimestamp(timestamp, tz=UTC).isoformat()
+
+
+class BackupView(viewsets.ViewSet):
+    """/settings/backups/ — list, trigger, download, and restore PostgreSQL backups."""
+
+    permission_classes = [HasPermission]
+    required_permission = Permission.SETTINGS_MANAGE
+
+    def list(self, request):
+        """List every backup file on disk, newest first."""
+        if not BACKUP_DIR.exists():
+            return Response([])
+
+        files = sorted(BACKUP_DIR.glob("*.dump"), key=lambda p: p.stat().st_mtime, reverse=True)
+        return Response([_backup_record(f) for f in files])
+
+    def create(self, request):
+        """Trigger a new backup via `manage.py backup_db`."""
+        try:
+            call_command("backup_db")
+        except Exception as exc:  # Surfaced to the admin UI verbatim.
+            return Response({"detail": str(exc)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+        files = sorted(BACKUP_DIR.glob("*.dump"), key=lambda p: p.stat().st_mtime, reverse=True)
+        if not files:
+            return Response(
+                {"detail": "Backup command reported success but no file was found."},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+        return Response(_backup_record(files[0]), status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["get"])
+    def download(self, request, pk=None):
+        """Download a specific backup file."""
+        target = (BACKUP_DIR / pk).resolve()
+        if BACKUP_DIR.resolve() not in target.parents or not target.exists():
+            return Response({"detail": "Backup not found."}, status=status.HTTP_404_NOT_FOUND)
+        return FileResponse(open(target, "rb"), as_attachment=True, filename=target.name)
+
+    @action(detail=True, methods=["post"])
+    def restore(self, request, pk=None):
+        """Restore the database from a specific backup file."""
+        target = (BACKUP_DIR / pk).resolve()
+        if BACKUP_DIR.resolve() not in target.parents or not target.exists():
+            return Response({"detail": "Backup not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        try:
+            call_command("restore_db", str(target), "--yes")
+        except Exception as exc:  # Surfaced to the admin UI verbatim.
+            return Response({"detail": str(exc)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+        return Response({"status": "restored"})

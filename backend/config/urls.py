@@ -18,8 +18,15 @@ api_v1 = [
     path("", include("apps.accounts.user_urls")),
     path("", include("apps.catalog.urls")),
     path("", include("apps.inventory.urls")),
-    # Mounted as each domain lands: parties, sales, purchases, accounting,
-    # reports, notifications, company.
+    path("", include("apps.parties.urls")),
+    path("", include("apps.sales.urls")),
+    path("", include("apps.purchases.urls")),
+    path("", include("apps.accounting.urls")),
+    path("", include("apps.reports.urls")),
+    path("", include("apps.dashboard.urls")),
+    path("", include("apps.company.urls")),
+    path("", include("apps.activity.urls")),
+    path("", include("apps.setup.urls")),
 ]
 
 urlpatterns = [

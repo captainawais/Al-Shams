@@ -57,6 +57,7 @@ class Permission(models.TextChoices):
     REPORT_VIEW = "report.view", "View reports"
 
     USER_MANAGE = "user.manage", "Manage users"
+    SETTINGS_VIEW = "settings.view", "View settings"
     SETTINGS_MANAGE = "settings.manage", "Manage settings"
 
 

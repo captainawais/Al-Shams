@@ -64,8 +64,15 @@ LOCAL_APPS = [
     "apps.accounts",
     "apps.catalog",
     "apps.inventory",
-    # Added as each domain lands: parties, sales, purchases, accounting,
-    # reports, notifications, company.
+    "apps.parties",
+    "apps.sales",
+    "apps.purchases",
+    "apps.accounting",
+    "apps.reports",
+    "apps.dashboard",
+    "apps.company",
+    "apps.activity",
+    "apps.setup",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -175,6 +182,10 @@ REST_FRAMEWORK = {
     "EXCEPTION_HANDLER": "apps.core.exceptions.api_exception_handler",
     "DEFAULT_RENDERER_CLASSES": ("rest_framework.renderers.JSONRenderer",),
     "TEST_REQUEST_DEFAULT_FORMAT": "json",
+    # Every frontend TS type declares money/quantity fields as `number`, not
+    # `string` — without this, DecimalField serializes as "148200.00" and every
+    # numeric field across the whole API would arrive as a string.
+    "COERCE_DECIMAL_TO_STRING": False,
 }
 
 
