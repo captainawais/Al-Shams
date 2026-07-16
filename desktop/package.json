@@ -1,0 +1,69 @@
+{
+  "name": "al-shams-erp-desktop",
+  "version": "1.0.0",
+  "description": "Al Shams Traders ERP & Smart POS — desktop application",
+  "main": "main.js",
+  "private": true,
+  "author": "Al Shams Traders",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.alshamstraders.erp",
+    "productName": "Al Shams Traders ERP",
+    "copyright": "Copyright © 2026 Al Shams Traders",
+    "asar": true,
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "bootstrap/**/*",
+      "!**/*.map"
+    ],
+    "extraResources": [
+      {
+        "from": "../frontend/dist",
+        "to": "frontend"
+      },
+      {
+        "from": "../backend",
+        "to": "backend",
+        "filter": [
+          "**/*",
+          "!.venv",
+          "!__pycache__",
+          "!**/__pycache__",
+          "!**/migrations/__pycache__",
+          "!db.sqlite3",
+          "!.env",
+          "!backups",
+          "!staticfiles",
+          "!mediafiles",
+          "!.pytest_cache",
+          "!htmlcov"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        { "target": "nsis", "arch": ["x64"] }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Al Shams Traders ERP"
+    }
+  }
+}

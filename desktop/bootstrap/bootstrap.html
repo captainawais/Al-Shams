@@ -1,0 +1,69 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Al Shams Traders ERP — Database Setup</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
+    margin: 0;
+    padding: 28px;
+    background: #f8fafc;
+    color: #0f172a;
+  }
+  h1 { font-size: 17px; margin: 0 0 4px; }
+  p.subtitle { font-size: 13px; color: #64748b; margin: 0 0 20px; }
+  label { display: block; font-size: 12px; font-weight: 600; margin: 12px 0 4px; color: #334155; }
+  input {
+    width: 100%; padding: 8px 10px; font-size: 13px;
+    border: 1px solid #cbd5e1; border-radius: 6px; outline: none;
+  }
+  input:focus { border-color: #0f766e; box-shadow: 0 0 0 2px rgba(15,118,110,0.15); }
+  button {
+    margin-top: 20px; width: 100%; padding: 10px; font-size: 13px; font-weight: 600;
+    background: #0f766e; color: white; border: none; border-radius: 6px; cursor: pointer;
+  }
+  button:disabled { background: #94a3b8; cursor: not-allowed; }
+  #progress { margin-top: 16px; font-size: 12px; color: #475569; min-height: 40px; white-space: pre-line; }
+  #error { margin-top: 10px; font-size: 12px; color: #b91c1c; }
+  .row { display: flex; gap: 10px; }
+  .row > div { flex: 1; }
+</style>
+</head>
+<body>
+  <h1>Connect to PostgreSQL</h1>
+  <p class="subtitle">
+    This runs once. Al Shams Traders ERP requires PostgreSQL to be installed on this
+    computer (see INSTALLATION.md). Enter the administrator account created when
+    PostgreSQL was installed — the application will create its own database and
+    account automatically.
+  </p>
+
+  <form id="form">
+    <div class="row">
+      <div>
+        <label for="host">Host</label>
+        <input id="host" value="localhost" />
+      </div>
+      <div>
+        <label for="port">Port</label>
+        <input id="port" value="5432" />
+      </div>
+    </div>
+
+    <label for="adminUser">PostgreSQL administrator username</label>
+    <input id="adminUser" value="postgres" />
+
+    <label for="adminPassword">PostgreSQL administrator password</label>
+    <input id="adminPassword" type="password" />
+
+    <button id="submit" type="submit">Connect &amp; Continue</button>
+  </form>
+
+  <div id="progress"></div>
+  <div id="error"></div>
+
+  <script src="bootstrap-renderer.js"></script>
+</body>
+</html>
