@@ -3,6 +3,9 @@
  * links, redirects, and the navigation config never drift out of sync.
  */
 export const paths = {
+  // First-run
+  setup: "/setup",
+
   // Auth
   login: "/login",
   forgotPassword: "/forgot-password",

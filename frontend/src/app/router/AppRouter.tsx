@@ -1,13 +1,15 @@
 import { lazy, Suspense } from "react";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, HashRouter, Navigate, Route, Routes } from "react-router-dom";
 import { paths } from "./paths";
 import { ProtectedRoute } from "./ProtectedRoute";
+import { SetupGate } from "./SetupGate";
 import { PERMISSIONS } from "@/constants/roles";
 import { DashboardLayout } from "@/app/layouts/DashboardLayout";
 import { AuthLayout } from "@/app/layouts/AuthLayout";
 import { PageLoader } from "@/components/common/PageLoader";
 
 // Real, code-split feature pages.
+const SetupWizardPage = lazy(() => import("@/features/setup/pages/SetupWizardPage"));
 const LoginPage = lazy(() => import("@/features/auth/pages/LoginPage"));
 const ForgotPasswordPage = lazy(() => import("@/features/auth/pages/ForgotPasswordPage"));
 const ResetPasswordPage = lazy(() => import("@/features/auth/pages/ResetPasswordPage"));
@@ -51,21 +53,30 @@ const NotFoundPage = lazy(() => import("@/features/misc/pages/NotFoundPage"));
  * NOTE: For Electron packaging, swap BrowserRouter for HashRouter — no other
  * change is required because navigation uses the `paths` registry.
  */
+// Electron loads the built app from a file:// origin, where BrowserRouter's
+// pushState-based routing cannot resolve paths on refresh/relaunch. The
+// desktop preload script sets this flag; it is always undefined on the web.
+const Router = window.isElectron ? HashRouter : BrowserRouter;
+
 export function AppRouter() {
   return (
-    <BrowserRouter>
+    <Router>
       <Suspense fallback={<PageLoader />}>
         <Routes>
-          {/* Public */}
-          <Route element={<AuthLayout />}>
-            <Route path={paths.login} element={<LoginPage />} />
-            <Route path={paths.forgotPassword} element={<ForgotPasswordPage />} />
-            <Route path={paths.resetPassword} element={<ResetPasswordPage />} />
-          </Route>
+          {/* First-run wizard gate wraps everything else */}
+          <Route element={<SetupGate />}>
+            <Route path={paths.setup} element={<SetupWizardPage />} />
 
-          {/* Authenticated app */}
-          <Route element={<ProtectedRoute />}>
-            <Route element={<DashboardLayout />}>
+            {/* Public */}
+            <Route element={<AuthLayout />}>
+              <Route path={paths.login} element={<LoginPage />} />
+              <Route path={paths.forgotPassword} element={<ForgotPasswordPage />} />
+              <Route path={paths.resetPassword} element={<ResetPasswordPage />} />
+            </Route>
+
+            {/* Authenticated app */}
+            <Route element={<ProtectedRoute />}>
+              <Route element={<DashboardLayout />}>
               <Route path={paths.dashboard} element={<DashboardPage />} />
               <Route path={paths.pos} element={<PosPage />} />
 
@@ -127,13 +138,14 @@ export function AppRouter() {
               <Route element={<ProtectedRoute permission={PERMISSIONS.SETTINGS_MANAGE} />}>
                 <Route path={paths.settings} element={<SettingsPage />} />
               </Route>
+              </Route>
             </Route>
-          </Route>
 
-          <Route path={paths.notFound} element={<NotFoundPage />} />
-          <Route path="/index.html" element={<Navigate to={paths.dashboard} replace />} />
+            <Route path={paths.notFound} element={<NotFoundPage />} />
+            <Route path="/index.html" element={<Navigate to={paths.dashboard} replace />} />
+          </Route>
         </Routes>
       </Suspense>
-    </BrowserRouter>
+    </Router>
   );
 }

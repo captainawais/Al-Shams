@@ -4,6 +4,16 @@ import { env } from "@/config/env";
 import { settingsMock } from "./settings.mock";
 import type { BackupRecord, Settings } from "./types";
 
+/** Triggers the browser's native save-file dialog for an in-memory blob. */
+function triggerDownload(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
 /**
  * Settings service. Settings are a single document rather than a collection, so
  * this is a get/patch pair rather than the CRUD factory.
@@ -29,6 +39,19 @@ export const settingsService = {
 
   createBackup(): Promise<BackupRecord> {
     if (env.useMocks) return settingsMock.createBackup();
-    return apiPost<BackupRecord>("/settings/backups/");
+    return apiPost<BackupRecord>(endpoints.settings.backups);
+  },
+
+  async downloadBackup(backup: BackupRecord): Promise<void> {
+    if (env.useMocks) return;
+    const blob = await apiGet<Blob>(endpoints.settings.backupDownload(backup.id), {
+      responseType: "blob",
+    });
+    triggerDownload(blob, backup.id);
+  },
+
+  restoreBackup(backup: BackupRecord): Promise<{ status: string }> {
+    if (env.useMocks) return Promise.resolve({ status: "restored" });
+    return apiPost<{ status: string }>(endpoints.settings.backupRestore(backup.id));
   },
 };

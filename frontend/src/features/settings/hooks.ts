@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { settingsService } from "./settings.service";
-import type { Settings } from "./types";
+import type { BackupRecord, Settings } from "./types";
 
 const settingsKeys = {
   all: ["settings"] as const,
@@ -46,5 +46,26 @@ export function useCreateBackup() {
       qc.invalidateQueries({ queryKey: settingsKeys.all });
       toast.success("Backup created successfully.");
     },
+  });
+}
+
+/** Download a backup file to the browser's default downloads location. */
+export function useDownloadBackup() {
+  return useMutation({
+    mutationFn: (backup: BackupRecord) => settingsService.downloadBackup(backup),
+    onError: () => toast.error("Could not download this backup."),
+  });
+}
+
+/** Restore the database from a backup — overwrites all current data. */
+export function useRestoreBackup() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (backup: BackupRecord) => settingsService.restoreBackup(backup),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: settingsKeys.all });
+      toast.success("Database restored successfully.");
+    },
+    onError: () => toast.error("Restore failed. Check the backend logs."),
   });
 }

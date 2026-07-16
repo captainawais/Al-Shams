@@ -17,3 +17,8 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
+
+interface Window {
+  /** Set by the desktop app's preload script; always undefined on the web. */
+  readonly isElectron?: boolean;
+}

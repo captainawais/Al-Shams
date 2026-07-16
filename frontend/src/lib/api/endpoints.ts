@@ -81,5 +81,12 @@ export const endpoints = {
   settings: {
     company: "/settings/company/",
     preferences: "/settings/preferences/",
+    backups: "/settings/backups/",
+    backupDownload: (id: string) => `/settings/backups/${id}/download/`,
+    backupRestore: (id: string) => `/settings/backups/${id}/restore/`,
+  },
+  setup: {
+    status: "/setup/status/",
+    initialize: "/setup/initialize/",
   },
 } as const;

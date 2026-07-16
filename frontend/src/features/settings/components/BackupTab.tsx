@@ -10,7 +10,13 @@ import { DataTable, type DataTableColumn } from "@/components/common/DataTable";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { InfoField } from "@/components/common/InfoField";
 import { formatDateTime } from "@/lib/utils/format";
-import { useBackups, useCreateBackup, useUpdateSettings } from "@/features/settings/hooks";
+import {
+  useBackups,
+  useCreateBackup,
+  useDownloadBackup,
+  useRestoreBackup,
+  useUpdateSettings,
+} from "@/features/settings/hooks";
 import type { BackupRecord, BackupSettings } from "@/features/settings/types";
 
 /** Human-readable file size. */
@@ -30,6 +36,8 @@ function formatBytes(bytes: number): string {
 export function BackupTab({ backup }: { backup: BackupSettings }) {
   const { data: backups, isLoading } = useBackups();
   const createBackup = useCreateBackup();
+  const downloadBackup = useDownloadBackup();
+  const restoreBackup = useRestoreBackup();
   const updateSettings = useUpdateSettings();
   const [restoreTarget, setRestoreTarget] = useState<BackupRecord | null>(null);
 
@@ -43,7 +51,13 @@ export function BackupTab({ backup }: { backup: BackupSettings }) {
       align: "right",
       cell: (b) => (
         <div className="flex justify-end gap-1">
-          <Button variant="ghost" size="sm" aria-label="Download backup">
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label="Download backup"
+            onClick={() => downloadBackup.mutate(b)}
+            loading={downloadBackup.isPending && downloadBackup.variables?.id === b.id}
+          >
             <Download className="h-4 w-4" /> Download
           </Button>
           <Button variant="ghost" size="sm" className="text-destructive" onClick={() => setRestoreTarget(b)}>
@@ -140,7 +154,11 @@ export function BackupTab({ backup }: { backup: BackupSettings }) {
         }
         destructive
         confirmLabel="Restore"
-        onConfirm={() => setRestoreTarget(null)}
+        loading={restoreBackup.isPending}
+        onConfirm={() => {
+          if (restoreTarget) restoreBackup.mutate(restoreTarget);
+          setRestoreTarget(null);
+        }}
       />
     </div>
   );
