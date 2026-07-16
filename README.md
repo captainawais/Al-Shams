@@ -3,9 +3,10 @@
 A commercial ERP and Point-of-Sale platform built for Pakistan's Karyana stores,
 Gala Mandi, rice and flour shops, wholesale grocers, and general stores.
 
-> **Status:** Frontend is feature-complete against a swappable mock layer.
-> Backend is live for auth, catalog, and inventory — including the real
-> bag↔kilogram stock engine. See the roadmap below.
+> **Status: Version 1.0.0 — Production Release.** Frontend, backend, database,
+> desktop application, and documentation are complete. See
+> [CHANGELOG.md](CHANGELOG.md) for what shipped in this release and
+> [PROJECT_HANDOVER.md](PROJECT_HANDOVER.md) for the full handover record.
 
 ---
 
@@ -13,113 +14,116 @@ Gala Mandi, rice and flour shops, wholesale grocers, and general stores.
 
 ```
 Al-Shams/
-├── frontend/     React 19 + TypeScript + Vite   (feature-complete)
-├── backend/      Django + DRF + PostgreSQL      (in progress)
+├── frontend/     React 19 + TypeScript + Vite — web UI
+├── backend/      Django + DRF + PostgreSQL — REST API
+├── desktop/      Electron shell — packages frontend + backend as a Windows app
 └── README.md     you are here
 ```
 
-Frontend and backend are deliberately separate applications that talk only over
-a REST API. The frontend has **no backend dependency** — it reaches the outside
-world through a single typed service layer, so the API can be developed and
-swapped in without touching a single component.
-
-## Quick start (frontend)
-
-```bash
-cd frontend
-npm install
-cp .env.example .env
-npm run dev            # http://localhost:5173
-```
-
-Demo mode is on by default (`VITE_USE_MOCKS=true`), so the app runs fully with no
-backend. Sign in with:
-
-| Username     | Password  | Role       |
-| ------------ | --------- | ---------- |
-| `owner`      | `alshams` | Owner      |
-| `manager`    | `alshams` | Manager    |
-| `cashier`    | `alshams` | Cashier    |
-| `accountant` | `alshams` | Accountant |
-
-See [`frontend/README.md`](frontend/README.md) for the full module list and
-[`frontend/docs/ARCHITECTURE.md`](frontend/docs/ARCHITECTURE.md) for conventions.
+Frontend and backend are separate applications that talk only over a REST API.
+The desktop app does not introduce a third codebase — it wraps the same built
+frontend and the same Django backend in a native Windows shell so the product
+can run entirely offline on a customer's own computer.
 
 ## What's built
 
 | Area | Modules |
 | --- | --- |
-| Overview | Dashboard (KPIs, sales/purchase chart, low-stock & recovery alerts) |
-| Selling | **Point of Sale** (barcode + keyboard entry, bag/kg units, split payments, credit, receipt printing), Sales, Sales Returns |
-| Buying | Purchases (incl. purchase entry / stock-in), Purchase Returns |
-| Catalog | Products, Categories, Brands, Units |
+| Overview | Dashboard (KPIs, sales/purchase trend, low-stock alerts) |
+| Selling | Point of Sale (barcode + keyboard entry, bag/kg/gram units, split payments, credit, receipt printing), Sales, Sales Returns |
+| Buying | Purchases (stock-in receipts), Purchase Returns |
+| Catalog | Products, Categories, Brands, Units — English, Urdu, and Roman Urdu names/search |
 | Inventory | Stock (bag + loose-kg positions), Movements, Adjustments, Warehouses |
-| Parties | Customers (walk-in & regular, credit limits, ledger, timeline), Suppliers (ledger, payables) |
-| Finance | Cash Book, Expenses, Income, Reports & Analytics (P&L, CSV export) |
-| Admin | Users, Roles & Permissions, Activity & Audit logs, Notifications, Settings |
+| Parties | Customers (walk-in & regular, credit limits, ledger), Suppliers (ledger, payables) |
+| Finance | Cash Book, Expenses, Income, Reports (sales, purchases, inventory valuation, P&L) |
+| Admin | Users, Roles & Permissions, Activity & Audit logs, Notifications, Company Settings, Backups |
+| Onboarding | First-Run Setup Wizard (business profile, printer/receipt settings, admin account) |
 
 ### Business behaviour that matters
 
-- **Bag ↔ kilogram inventory.** Products carry a base unit and a standard bag
-  weight. Stock reads the way a shopkeeper thinks (`120 bag + 16 kg`), the POS
-  sells bags *or* loose kg from the same product, and adjustments accept either.
-- **Credit control.** Regular customers carry a credit limit; the POS surfaces
-  over-limit warnings and only offers credit tender to ledgered customers.
-- **The server owns the money.** All totals shown while editing are a live
-  preview; the backend recomputes and stores the authoritative figures.
+- **Bag ↔ kilogram ↔ gram inventory.** Products carry a base unit and a
+  standard bag weight. Stock is tracked internally in kilograms and displayed
+  the way a shopkeeper thinks (bags + loose kg); the POS sells in any of the
+  three units from the same product.
+- **Negative stock is refused, not silently allowed.** Sales and transfer-out
+  movements are blocked at the database layer if they would take a product
+  below zero; purchases and returns are not restricted, since goods are always
+  flowing back in.
+- **The server owns the money.** Every total shown while editing is a live
+  preview computed on the client; the backend independently recomputes line
+  discounts, order discounts, and tax and stores the authoritative figures —
+  the client's numbers are never trusted for what gets written to the ledger.
+- **Cached balances, append-only ledgers.** Customer/supplier balances and
+  stock quantities are cached fields for fast reads, but every change is also
+  recorded as an immutable ledger/movement row, so the full history can always
+  be reconstructed and reconciled.
 
 ## Tech stack
 
 | Layer | Choice |
 | --- | --- |
-| Frontend | React 19, TypeScript, Vite 6, React Router 7, TanStack Query 5, Tailwind 3, Radix UI, React Hook Form + Zod, Recharts |
-| Backend *(planned)* | Python, Django, Django REST Framework, PostgreSQL, Redis, Celery |
-| Infrastructure *(planned)* | Docker, Gunicorn, Nginx |
+| Frontend | React 19, TypeScript, Vite 6, React Router 7, TanStack Query 5, Tailwind 3, Radix UI, React Hook Form + Zod, Recharts, i18next |
+| Backend | Python, Django 5, Django REST Framework, PostgreSQL, SimpleJWT |
+| Desktop | Electron 33, electron-builder (Windows NSIS installer) |
 
-## Quick start (backend)
+## Quick start — running from source
+
+See [INSTALLATION.md](INSTALLATION.md) for the full, step-by-step guide
+(PostgreSQL setup, backend, frontend, and the desktop app). The short version:
 
 ```bash
+# Backend
 cd backend
-python -m venv .venv
-.venv/Scripts/activate           # Windows;  source .venv/bin/activate on Unix
+python -m venv .venv && .venv\Scripts\activate
 pip install -r requirements/dev.txt
-cp .env.example .env             # USE_SQLITE=True runs without PostgreSQL
+cp .env.example .env              # USE_SQLITE=True runs without PostgreSQL
 python manage.py migrate
-python manage.py createsuperuser
-python manage.py runserver       # http://localhost:8000/api/v1/
+python manage.py runserver        # http://localhost:8000/api/v1/
+
+# Frontend (separate terminal)
+cd frontend
+npm install
+cp .env.example .env
+npm run dev                       # http://localhost:5173
 ```
 
-See [`backend/README.md`](backend/README.md) for the architecture and error contract.
+The first time you open the app with an empty database, it shows the
+**First-Run Setup Wizard** instead of a login screen — no manual database
+seeding or Django admin commands are required.
 
-## Roadmap
+## Documentation
 
-- [x] **1 — Frontend.** All modules, states, forms, tables, dialogs, filters, navigation.
-- [ ] **2 — Backend foundation.** Django + DRF apps, models, serializers, views, permissions, services.
-  - [x] Project, split settings, JWT auth, RBAC, error contract, health probe
-  - [x] `core` — base models, permissions, pagination, exception handling
-  - [x] `accounts` — User, roles, login/refresh/reset, user management
-  - [x] `catalog` — products, categories, brands, units
-  - [x] `inventory` — warehouses, stock, movements, **bag↔kg engine**
-  - [ ] `parties` — customers, suppliers, ledgers
-  - [ ] `sales` — invoices, POS checkout, returns
-  - [ ] `purchases` — bills, stock-in, returns
-  - [ ] `accounting` — expenses, income, cash book
-  - [ ] `reports`, `notifications`, `company`
-- [ ] **3 — Database design.** Normalised PostgreSQL schema with constraints, indexes, and audit fields.
-- [ ] **4 — Integration.** Point the frontend service layer at the real API and retire the mock adapter.
-- [ ] **5 — Packaging.** Docker Compose, deployment guide, and commercial documentation.
+| Document | Purpose |
+| --- | --- |
+| [INSTALLATION.md](INSTALLATION.md) | Fresh-machine setup: prerequisites, backend, frontend, desktop installer |
+| [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md) | Production deployment options (desktop app vs. server deployment) |
+| [USER_MANUAL.md](USER_MANUAL.md) | Day-to-day usage: POS, sales, purchases, inventory, reports |
+| [ADMIN_MANUAL.md](ADMIN_MANUAL.md) | Roles/permissions, settings, backups, user management |
+| [API_DOCUMENTATION.md](API_DOCUMENTATION.md) | Every REST endpoint, request/response shape, and permission required |
+| [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) | Every model, field, relationship, and constraint |
+| [CHANGELOG.md](CHANGELOG.md) | Version history |
+| [PROJECT_HANDOVER.md](PROJECT_HANDOVER.md) | What's verified, what's manual, and what's next (v2.0) |
+| [frontend/docs/ARCHITECTURE.md](frontend/docs/ARCHITECTURE.md) | Frontend conventions and module structure |
 
 ## Development
 
-Every change must keep these three gates green:
+Every change must keep these gates green:
 
 ```bash
+# Backend
+cd backend
+./.venv/Scripts/python.exe -m ruff check .
+./.venv/Scripts/python.exe manage.py check
+./.venv/Scripts/python.exe manage.py makemigrations --check
+./.venv/Scripts/python.exe -m pytest
+
+# Frontend
 cd frontend
-npx tsc -b        # types
-npm run lint      # lint (zero warnings)
-npm run build     # production build
+npx tsc -b            # types
+npm run lint          # lint (zero warnings)
+npm run build          # production build
 ```
 
 ---
 
-© Al Shams Traders. All rights reserved.
+© 2026 Al Shams Traders. All rights reserved.

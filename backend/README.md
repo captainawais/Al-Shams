@@ -35,12 +35,22 @@ refuses to boot on anything but PostgreSQL.
 ```
 backend/
 ├── config/               project settings, urls, wsgi/asgi, celery
-│   └── settings/         base.py + dev.py + prod.py
+│   └── settings/         base.py + dev.py + prod.py + desktop.py
 ├── apps/
-│   ├── core/             base models, permissions, pagination, exceptions
+│   ├── core/             base models, permissions, pagination, exceptions,
+│   │                     bootstrap_db/backup_db/restore_db management commands
 │   ├── accounts/         User, roles, JWT auth
-│   ├── catalog/          Category, Brand, Unit, Product
-│   └── inventory/        Warehouse, Stock, StockMovement + services
+│   ├── catalog/          Category, Brand, Unit, Product (+ Urdu/Roman-Urdu)
+│   ├── inventory/        Warehouse, Stock, StockMovement + bag/kg/gram engine
+│   ├── parties/          Customer, Supplier + append-only ledgers
+│   ├── sales/            Sale, SaleLine, SalesReturn, POS checkout
+│   ├── purchases/        Purchase, PurchaseLine, PurchaseReturn
+│   ├── accounting/       Expense, Income, cash book
+│   ├── reports/          read-only aggregation endpoints
+│   ├── dashboard/        read-only KPI/trend endpoints
+│   ├── company/          singleton business profile + backups
+│   ├── activity/         notifications, activity log
+│   └── setup/            first-run detection + one-time initialization
 └── requirements/         base.txt / dev.txt / prod.txt
 ```
 
@@ -88,26 +98,31 @@ Every failure returns the shape the frontend's `ApiError` parses:
 
 ## Endpoints
 
-| Group | Paths |
-| --- | --- |
-| Auth | `/auth/login/`, `/auth/logout/`, `/auth/token/refresh/`, `/auth/me/`, `/auth/password/{forgot,reset,change}/` |
-| Users | `/users/`, `/roles/`, `/permissions/` |
-| Catalog | `/products/`, `/categories/`, `/brands/`, `/units/` |
-| Inventory | `/inventory/stock/`, `/inventory/movements/`, `/inventory/adjustments/`, `/inventory/warehouses/` |
+See [API_DOCUMENTATION.md](../API_DOCUMENTATION.md) at the repo root for the
+full, per-endpoint reference. Paths mirror `frontend/src/lib/api/endpoints.ts`
+exactly — the two files are the contract between the apps and must change
+together.
 
-Paths mirror `frontend/src/lib/api/endpoints.ts` exactly — the two files are the
-contract between the apps and must change together.
+## Database provisioning & maintenance
+
+```bash
+# One-time: create the app's PostgreSQL role/database from admin credentials
+# (never touches pg_hba.conf or any server-level auth setting)
+python manage.py bootstrap_db --pg-admin-user postgres --pg-admin-password <pw>
+
+python manage.py backup_db                      # pg_dump -> backend/backups/
+python manage.py restore_db backend/backups/<f>  # pg_restore --clean --if-exists
+```
 
 ## Development
 
 ```bash
-python manage.py check          # system checks
-python -m ruff check apps config  # lint
-python manage.py test           # tests
+python manage.py check                # system checks
+python -m ruff check . --exclude migrations,__pycache__,.venv   # lint
+python -m pytest                      # tests
 ```
 
 ## Status
 
-Landed: core, accounts (JWT + RBAC), catalog, inventory (incl. bag↔kg service).
-Next: parties (customers/suppliers + ledgers), sales/POS, purchases, accounting,
-reports, notifications, company settings.
+Version 1.0.0 — every app listed above is implemented, migrated, and tested.
+See [../CHANGELOG.md](../CHANGELOG.md) and [../PROJECT_HANDOVER.md](../PROJECT_HANDOVER.md).
