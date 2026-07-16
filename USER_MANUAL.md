@@ -1,8 +1,8 @@
 # User Manual
 
-For day-to-day staff using Al Shams Traders ERP & Smart POS — cashiers, sales
-staff, and warehouse staff. For roles/permissions and system administration,
-see [ADMIN_MANUAL.md](ADMIN_MANUAL.md).
+For day-to-day staff using Smart POS Software — cashiers, sales staff, and
+warehouse staff. For roles/permissions and system administration, see
+[ADMIN_MANUAL.md](ADMIN_MANUAL.md).
 
 ## Signing in
 

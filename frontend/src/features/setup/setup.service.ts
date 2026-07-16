@@ -18,8 +18,12 @@ export const setupService = {
     if (input.business_type) form.append("business_type", input.business_type);
     if (input.owner_name) form.append("owner_name", input.owner_name);
     if (input.phone) form.append("phone", input.phone);
+    if (input.whatsapp) form.append("whatsapp", input.whatsapp);
+    if (input.email) form.append("email", input.email);
     if (input.address) form.append("address", input.address);
     if (input.logo) form.append("logo", input.logo);
+    if (input.language) form.append("language", input.language);
+    if (input.currency) form.append("currency", input.currency);
     if (input.printer_name) form.append("printer_name", input.printer_name);
     if (input.printer_paper_width) {
       form.append("printer_paper_width", String(input.printer_paper_width));
@@ -27,6 +31,8 @@ export const setupService = {
     if (input.printer_paper_height) {
       form.append("printer_paper_height", String(input.printer_paper_height));
     }
+    if (input.receipt_header) form.append("receipt_header", input.receipt_header);
+    if (input.receipt_footer) form.append("receipt_footer", input.receipt_footer);
     form.append("admin_username", input.admin_username);
     form.append("admin_password", input.admin_password);
 

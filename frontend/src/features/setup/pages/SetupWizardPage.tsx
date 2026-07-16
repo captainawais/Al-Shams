@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useNavigate } from "react-router-dom";
 import { Building2, Loader2, Upload } from "lucide-react";
@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ApiError } from "@/lib/api/api-error";
 import { env } from "@/config/env";
 import { paths } from "@/app/router/paths";
@@ -28,10 +29,13 @@ export default function SetupWizardPage() {
   const {
     register,
     handleSubmit,
+    control,
     formState: { errors, isSubmitting },
   } = useForm<SetupFormValues>({
     resolver: zodResolver(setupSchema),
     defaultValues: {
+      language: "en",
+      currency: "PKR",
       printer_paper_width: 80,
       printer_paper_height: 200,
     },
@@ -50,11 +54,17 @@ export default function SetupWizardPage() {
         business_type: values.business_type,
         owner_name: values.owner_name,
         phone: values.phone,
+        whatsapp: values.whatsapp,
+        email: values.email,
         address: values.address,
         logo: logoFile,
+        language: values.language,
+        currency: values.currency,
         printer_name: values.printer_name,
         printer_paper_width: values.printer_paper_width,
         printer_paper_height: values.printer_paper_height,
+        receipt_header: values.receipt_header,
+        receipt_footer: values.receipt_footer,
         admin_username: values.admin_username,
         admin_password: values.admin_password,
       });
@@ -123,11 +133,58 @@ export default function SetupWizardPage() {
               <Label htmlFor="phone">Phone Number</Label>
               <Input id="phone" {...register("phone")} />
             </div>
+            <div className="space-y-2">
+              <Label htmlFor="whatsapp">WhatsApp</Label>
+              <Input id="whatsapp" {...register("whatsapp")} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="email">Email</Label>
+              <Input id="email" type="email" {...register("email")} />
+              {errors.email && <p className="text-xs text-destructive">{errors.email.message}</p>}
+            </div>
           </div>
 
           <div className="space-y-2">
             <Label htmlFor="address">Address</Label>
             <Textarea id="address" rows={2} {...register("address")} />
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="language">Language</Label>
+              <Controller
+                control={control}
+                name="language"
+                render={({ field }) => (
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <SelectTrigger id="language"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="en">English</SelectItem>
+                      <SelectItem value="ur">اردو (Urdu)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="currency">Currency</Label>
+              <Controller
+                control={control}
+                name="currency"
+                render={({ field }) => (
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <SelectTrigger id="currency"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="PKR">PKR — Pakistani Rupee</SelectItem>
+                      <SelectItem value="USD">USD — US Dollar</SelectItem>
+                      <SelectItem value="AED">AED — UAE Dirham</SelectItem>
+                      <SelectItem value="SAR">SAR — Saudi Riyal</SelectItem>
+                      <SelectItem value="GBP">GBP — British Pound</SelectItem>
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+            </div>
           </div>
         </section>
 
@@ -145,6 +202,16 @@ export default function SetupWizardPage() {
             <div className="space-y-2">
               <Label htmlFor="printer_paper_height">Paper Height (mm)</Label>
               <Input id="printer_paper_height" type="number" {...register("printer_paper_height")} />
+            </div>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="receipt_header">Receipt Header</Label>
+              <Textarea id="receipt_header" rows={2} {...register("receipt_header")} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="receipt_footer">Receipt Footer</Label>
+              <Textarea id="receipt_footer" rows={2} {...register("receipt_footer")} />
             </div>
           </div>
         </section>

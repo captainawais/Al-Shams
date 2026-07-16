@@ -3,27 +3,50 @@ import { env } from "@/config/env";
 /**
  * Formatting helpers for money, numbers, dates, and units.
  *
- * All business figures in Al Shams are Pakistani Rupees. Centralising formatting
- * here means receipts, ledgers, dashboards, and reports stay visually
- * consistent, and switching locale/currency is a one-line change.
+ * Currency/locale default from `.env` but are reconfigured in place once the
+ * customer's own Company Settings load (see `configureFormatting` /
+ * `useSyncFormattingLocale`) — every call site here keeps working unchanged
+ * when the customer changes their currency or locale.
  */
 
-const currencyFormatter = new Intl.NumberFormat(env.locale, {
-  style: "currency",
-  currency: env.currency,
-  maximumFractionDigits: 2,
-});
+let activeLocale = env.locale;
+let activeCurrency = env.currency;
 
-const compactCurrencyFormatter = new Intl.NumberFormat(env.locale, {
-  style: "currency",
-  currency: env.currency,
-  notation: "compact",
-  maximumFractionDigits: 1,
-});
+let currencyFormatter = buildCurrencyFormatter();
+let compactCurrencyFormatter = buildCompactCurrencyFormatter();
+let numberFormatter = new Intl.NumberFormat(activeLocale);
 
-const numberFormatter = new Intl.NumberFormat(env.locale);
+function buildCurrencyFormatter(): Intl.NumberFormat {
+  return new Intl.NumberFormat(activeLocale, {
+    style: "currency",
+    currency: activeCurrency,
+    maximumFractionDigits: 2,
+  });
+}
 
-/** Format a value as PKR currency, e.g. 152340.5 -> "Rs 152,340.50". */
+function buildCompactCurrencyFormatter(): Intl.NumberFormat {
+  return new Intl.NumberFormat(activeLocale, {
+    style: "currency",
+    currency: activeCurrency,
+    notation: "compact",
+    maximumFractionDigits: 1,
+  });
+}
+
+/**
+ * Rebuild every formatter for the customer's configured locale/currency.
+ * Called once branding/settings data loads — see `useSyncFormattingLocale`.
+ */
+export function configureFormatting(locale: string, currency: string): void {
+  if (locale === activeLocale && currency === activeCurrency) return;
+  activeLocale = locale;
+  activeCurrency = currency;
+  currencyFormatter = buildCurrencyFormatter();
+  compactCurrencyFormatter = buildCompactCurrencyFormatter();
+  numberFormatter = new Intl.NumberFormat(activeLocale);
+}
+
+/** Format a value as the configured currency, e.g. 152340.5 -> "Rs 152,340.50". */
 export function formatCurrency(value: number | string | null | undefined): string {
   const n = typeof value === "string" ? Number(value) : value;
   if (n === null || n === undefined || Number.isNaN(n)) return "—";
@@ -59,7 +82,7 @@ export function formatDate(value: string | Date | null | undefined): string {
   if (!value) return "—";
   const date = typeof value === "string" ? new Date(value) : value;
   if (Number.isNaN(date.getTime())) return "—";
-  return new Intl.DateTimeFormat(env.locale, {
+  return new Intl.DateTimeFormat(activeLocale, {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -71,7 +94,7 @@ export function formatDateTime(value: string | Date | null | undefined): string 
   if (!value) return "—";
   const date = typeof value === "string" ? new Date(value) : value;
   if (Number.isNaN(date.getTime())) return "—";
-  return new Intl.DateTimeFormat(env.locale, {
+  return new Intl.DateTimeFormat(activeLocale, {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -80,7 +103,7 @@ export function formatDateTime(value: string | Date | null | undefined): string 
   }).format(date);
 }
 
-/** Initials for avatars, e.g. "Al Shams Traders" -> "AS". */
+/** Initials for avatars, e.g. "Smart Traders" -> "ST". */
 export function getInitials(name: string): string {
   return name
     .split(" ")

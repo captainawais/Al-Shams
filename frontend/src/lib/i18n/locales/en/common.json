@@ -32,8 +32,6 @@
   "description": "Description",
   "createdAt": "Created",
   "updatedAt": "Updated",
-  "appName": "Al Shams Traders",
-  "appTagline": "ERP & Smart POS",
   "globalSearchPlaceholder": "Search products, customers, invoices…",
   "notifications": "Notifications",
   "notificationsUnread": "Notifications ({{count}} unread)",

@@ -74,20 +74,23 @@ def request_password_reset(email: str, reset_url_base: str) -> None:
         logger.info("Password reset requested for unknown/inactive email; ignoring.")
         return
 
+    from apps.company.models import Company
+
     token = build_reset_token(user)
     reset_link = f"{reset_url_base}?token={token}"
+    business_name = Company.get_instance().name or "your account"
 
     send_mail(
-        subject="Reset your Al Shams Traders password",
+        subject=f"Reset your {business_name} password",
         message=(
-            f"Assalam-o-Alaikum {user.full_name},\n\n"
+            f"Hello {user.full_name},\n\n"
             f"We received a request to reset your password. Open the link below to choose a new one:\n\n"
             f"{reset_link}\n\n"
             f"This link expires shortly and can only be used once. "
             f"If you did not request this, you can safely ignore this email.\n\n"
-            f"— Al Shams Traders"
+            f"— {business_name}"
         ),
-        from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "no-reply@alshams.pk"),
+        from_email=getattr(settings, "DEFAULT_FROM_EMAIL", None) or "no-reply@localhost",
         recipient_list=[user.email],
         fail_silently=False,
     )

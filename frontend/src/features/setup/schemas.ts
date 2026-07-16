@@ -5,10 +5,16 @@ export const setupSchema = z.object({
   business_type: z.string().optional(),
   owner_name: z.string().optional(),
   phone: z.string().optional(),
+  whatsapp: z.string().optional(),
+  email: z.string().email("Enter a valid email").optional().or(z.literal("")),
   address: z.string().optional(),
+  language: z.enum(["en", "ur"]).default("en"),
+  currency: z.string().min(3).max(3).default("PKR"),
   printer_name: z.string().optional(),
   printer_paper_width: z.coerce.number().int().positive().default(80),
   printer_paper_height: z.coerce.number().int().positive().default(200),
+  receipt_header: z.string().optional(),
+  receipt_footer: z.string().optional(),
   admin_username: z
     .string()
     .min(3, "Username must be at least 3 characters")

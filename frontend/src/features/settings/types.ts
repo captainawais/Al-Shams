@@ -4,6 +4,7 @@ import type { ISODateString } from "@/types/common";
 export interface CompanyProfile {
   name: string;
   legal_name: string | null;
+  business_type: string | null;
   /** NTN / STRN for tax invoices. */
   tax_number: string | null;
   phone: string | null;
@@ -12,8 +13,12 @@ export interface CompanyProfile {
   address: string | null;
   city: string | null;
   logo_url: string | null;
+  /** Header line printed at the top of every receipt. */
+  receipt_header: string | null;
   /** Footer line printed at the bottom of every receipt. */
   receipt_footer: string | null;
+  currency: string;
+  locale: string;
 }
 
 /** Paper width of the receipt printer, in millimetres. */

@@ -7,6 +7,7 @@ import { PERMISSIONS } from "@/constants/roles";
 import { DashboardLayout } from "@/app/layouts/DashboardLayout";
 import { AuthLayout } from "@/app/layouts/AuthLayout";
 import { PageLoader } from "@/components/common/PageLoader";
+import { useDocumentTitle } from "@/lib/branding/useDocumentTitle";
 
 // Real, code-split feature pages.
 const SetupWizardPage = lazy(() => import("@/features/setup/pages/SetupWizardPage"));
@@ -59,6 +60,8 @@ const NotFoundPage = lazy(() => import("@/features/misc/pages/NotFoundPage"));
 const Router = window.isElectron ? HashRouter : BrowserRouter;
 
 export function AppRouter() {
+  useDocumentTitle();
+
   return (
     <Router>
       <Suspense fallback={<PageLoader />}>

@@ -13,6 +13,23 @@ from .base import *
 DEBUG = False
 ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
 
+# Errors are never shown to the customer (DEBUG=False gives Django's generic
+# 500 page, and apps.core.exceptions.api_exception_handler returns an opaque
+# {"detail": ..., "code": "server_error"} for API calls) — but the full
+# traceback needs to land somewhere for support to diagnose a report. This
+# mirrors Electron's own `startup.log` (see desktop/main.js) for the backend
+# half of the application.
+LOGGING["handlers"]["file"] = {
+    "class": "logging.handlers.RotatingFileHandler",
+    "filename": str(BASE_DIR / "logs" / "django-error.log"),
+    "maxBytes": 5 * 1024 * 1024,
+    "backupCount": 3,
+    "formatter": "verbose",
+    "level": "ERROR",
+}
+(BASE_DIR / "logs").mkdir(exist_ok=True)
+LOGGING["root"]["handlers"].append("file")
+
 if "postgresql" not in DATABASES["default"]["ENGINE"] and "psycopg" not in DATABASES["default"]["ENGINE"]:
     raise RuntimeError(
         "The desktop app requires PostgreSQL. Run the database setup step again — "

@@ -1,5 +1,5 @@
 /**
- * Al Shams Traders ERP — desktop main process.
+ * Smart POS Software — desktop main process.
  *
  * Orchestrates everything the customer never has to do by hand: finds a
  * Python interpreter, creates a private virtual environment and installs the
@@ -11,11 +11,66 @@
  * backend/.env already records a working DATABASE_URL.
  */
 
-const { app, BrowserWindow, ipcMain } = require("electron");
+const { app, BrowserWindow, ipcMain, dialog } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
 const { spawn, execFile } = require("node:child_process");
 const http = require("node:http");
+
+// Full technical detail (stack traces, pip/Django output) is written here,
+// never shown directly to the customer — see `logTechnicalError` /
+// `showFriendlyError` below.
+const LOG_DIR = path.join(app.getPath("userData"), "logs");
+const LOG_FILE = path.join(LOG_DIR, "startup.log");
+
+function logTechnicalError(context, error) {
+  try {
+    fs.mkdirSync(LOG_DIR, { recursive: true });
+    const entry = `[${new Date().toISOString()}] ${context}\n${error?.stack || error?.message || error}\n\n`;
+    fs.appendFileSync(LOG_FILE, entry);
+  } catch {
+    // Logging itself failing must never crash startup or surface to the customer.
+  }
+  console.error(context, error);
+}
+
+/**
+ * A short, non-technical message safe to show in a dialog. The customer never
+ * sees a stack trace, a Python traceback, or raw pip/Django output — those go
+ * to `LOG_FILE` only, via `logTechnicalError`.
+ */
+function friendlyMessage(context) {
+  const messages = {
+    python_missing:
+      "Python could not be found on this computer. Please install Python 3.11 or newer " +
+      "(see INSTALLATION.md), then restart Smart POS Software.",
+    dependency_install_failed:
+      "Setting up the application failed. Please check your internet connection and " +
+      "restart Smart POS Software. If this keeps happening, contact support.",
+    database_setup_failed:
+      "Could not connect to PostgreSQL with those details. Check that PostgreSQL is " +
+      "running and the username/password are correct, then try again.",
+    migration_failed:
+      "The application database could not be prepared. Please contact support — " +
+      "technical details have been saved to a log file for troubleshooting.",
+    server_start_failed:
+      "The application server did not start in time. Please restart Smart POS Software. " +
+      "If this keeps happening, contact support.",
+  };
+  return messages[context] || "Something went wrong while starting Smart POS Software. Please contact support.";
+}
+
+/** Errors that are already written as clean, customer-facing text (no stack, short). */
+function isAlreadyFriendly(error) {
+  const text = error?.message || String(error);
+  return !text.includes("Traceback (most recent call last)") && text.split("\n").length <= 2 && text.length < 300;
+}
+
+function showFriendlyError(context, error) {
+  logTechnicalError(context, error);
+  const message = isAlreadyFriendly(error) ? error.message : friendlyMessage(context);
+  dialog.showErrorBox("Smart POS Software", `${message}\n\nLog file: ${LOG_FILE}`);
+}
 
 const isPackaged = app.isPackaged;
 const BACKEND_DIR = isPackaged
@@ -181,9 +236,12 @@ function createBootstrapWindow() {
     webPreferences: {
       preload: path.join(__dirname, "bootstrap", "bootstrap-preload.js"),
       contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
     },
   });
   bootstrapWindow.setMenuBarVisibility(false);
+  hardenWindowNavigation(bootstrapWindow);
   bootstrapWindow.loadFile(path.join(__dirname, "bootstrap", "bootstrap.html"));
 }
 
@@ -197,10 +255,44 @@ function createMainWindow() {
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
     },
   });
   mainWindow.setMenuBarVisibility(false);
+  hardenWindowNavigation(mainWindow);
   mainWindow.loadFile(path.join(FRONTEND_DIR, "index.html"));
+}
+
+/**
+ * Electron security best practice: this app never needs to navigate away
+ * from its own local UI or open new BrowserWindows. A `mailto:`/`https:`
+ * link (e.g. the About screen's support emails) opens in the customer's
+ * default mail/browser app instead of inside Electron.
+ */
+function hardenWindowNavigation(window) {
+  window.webContents.on("will-navigate", (event, url) => {
+    if (!url.startsWith("file://")) event.preventDefault();
+  });
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith("mailto:") || url.startsWith("https:")) {
+      require("electron").shell.openExternal(url);
+    }
+    return { action: "deny" };
+  });
+}
+
+/**
+ * Django's CLI prints a clean one-line message for expected failures
+ * (`CommandError`, e.g. "wrong password") but a full Python traceback for
+ * anything unexpected. Only the former is safe to show directly — anything
+ * that looks like a traceback is replaced with a generic message, with the
+ * real detail always going to the log file via `logTechnicalError`.
+ */
+function sanitizeForCustomer(error) {
+  if (isAlreadyFriendly(error)) return error.message;
+  logTechnicalError("database_setup_failed", error);
+  return friendlyMessage("database_setup_failed");
 }
 
 ipcMain.handle("setup:submit-credentials", async (_event, credentials) => {
@@ -209,15 +301,17 @@ ipcMain.handle("setup:submit-credentials", async (_event, credentials) => {
     await runMigrations();
     return { ok: true };
   } catch (error) {
-    return { ok: false, message: error.message };
+    return { ok: false, message: sanitizeForCustomer(error) };
   }
 });
 
 async function boot() {
+  let step = "dependency_install_failed";
   try {
     await ensureVirtualEnvironment();
 
     if (!isDatabaseProvisioned()) {
+      step = "database_setup_failed";
       createBootstrapWindow();
       // The renderer calls `setup:submit-credentials` above once the
       // customer submits the PostgreSQL admin form; we simply wait here
@@ -227,15 +321,15 @@ async function boot() {
       });
       bootstrapWindow?.close();
     } else {
+      step = "migration_failed";
       await runMigrations();
     }
 
+    step = "server_start_failed";
     await startDjangoServer();
     createMainWindow();
   } catch (error) {
-    console.error("Fatal startup error:", error);
-    const { dialog } = require("electron");
-    dialog.showErrorBox("Al Shams Traders ERP — Startup Failed", error.message);
+    showFriendlyError(step, error);
     app.quit();
   }
 }

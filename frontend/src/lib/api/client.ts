@@ -11,7 +11,7 @@ import type { ApiErrorBody } from "./types";
 import { endpoints } from "./endpoints";
 
 /**
- * Central HTTP client for the Al Shams ERP.
+ * Central HTTP client for the app.
  *
  * Responsibilities:
  *  - Attach the JWT access token to every request.

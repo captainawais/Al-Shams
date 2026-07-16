@@ -16,6 +16,9 @@ class NotificationViewSet(
     """/notifications/ — user notifications."""
 
     serializer_class = NotificationSerializer
+    # Unpaginated: this is a small bell-icon dropdown, not a paginated table —
+    # the frontend expects a bare array, not {count, next, previous, results}.
+    pagination_class = None
 
     def get_queryset(self):
         # Users only see their own notifications

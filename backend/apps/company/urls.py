@@ -5,7 +5,10 @@ from django.urls import path
 from apps.company import views
 
 urlpatterns = [
+    path("branding/", views.branding, name="branding"),
+    path("receipt-profile/", views.receipt_profile, name="receipt-profile"),
     path("settings/company/", views.CompanyViewSet.as_view({"get": "list", "patch": "partial_update"})),
+    path("settings/company/logo/", views.CompanyViewSet.as_view({"post": "logo"})),
     path("settings/backups/", views.BackupView.as_view({"get": "list", "post": "create"})),
     path(
         "settings/backups/<str:pk>/download/",

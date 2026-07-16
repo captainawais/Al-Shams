@@ -234,11 +234,28 @@ Mirror the sales-side equivalents. `PurchaseReturn.return_no` is unique, auto
 ## company
 
 ### `company_company`
-**Singleton** — `save()` always forces `pk=1`; `delete()` is a no-op. Holds
-business profile (name, logo, address, tax/registration numbers), printer/
-receipt preferences (`printer_name`, `printer_paper_width`,
-`printer_paper_height`), locale/currency defaults, and `last_backup`
-(updated automatically by the `backup_db` management command).
+**Singleton** — `save()` always forces `pk=1`; `delete()` is a no-op. The
+customer's own business identity — never the software product's own name,
+which lives in `apps/core/constants.py` instead and is never written here.
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| name, business_name, business_type | varchar | `business_type` added in v1.0.1 |
+| registration_no, tax_id | varchar | nullable |
+| phone, whatsapp, email, website | varchar/email/url | `whatsapp` added in v1.0.1 |
+| address, city, state, postal_code, country | | |
+| logo | image | uploaded via the Setup Wizard or `POST /settings/company/logo/` (added v1.0.1) |
+| receipt_header, receipt_footer | text | printed at the top/bottom of every receipt (added v1.0.1) |
+| printer_name, printer_paper_width, printer_paper_height | | |
+| auto_print, print_logo, print_tax_number, print_copies | bool/bool/bool/int | printer preferences (added v1.0.1) |
+| currency, timezone, locale | | |
+| default_tax_rate, allow_below_cost, enforce_credit_limit, warn_negative_stock, overdue_after_days | | business-rule preferences (added v1.0.1); **persisted but not yet enforced** by the checkout/pricing services — see PROJECT_HANDOVER.md |
+| last_backup | datetime | updated automatically by `backup_db` |
+| auto_backup_enabled, backup_frequency, backup_retention_count | | persisted (added v1.0.1); **nothing yet runs on this schedule** — manual "Back up now" works, see PROJECT_HANDOVER.md |
+
+`CompanySerializer` (a plain `Serializer`, not `ModelSerializer` — see
+`apps/company/serializers.py`) reshapes this flat table into the nested
+`{company, printer, preferences, backup}` document the Settings UI expects.
 
 ---
 

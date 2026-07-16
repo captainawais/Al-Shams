@@ -6,6 +6,7 @@ let current: Settings = {
   company: {
     name: "Al Shams Traders",
     legal_name: "Al Shams Traders (Pvt) Ltd",
+    business_type: "Grocery Wholesale",
     tax_number: "3456789-1",
     phone: "+92 300 1234567",
     whatsapp: "+92 300 1234567",
@@ -13,7 +14,10 @@ let current: Settings = {
     address: "Shop 4, Jodia Bazar",
     city: "Karachi",
     logo_url: null,
+    receipt_header: null,
     receipt_footer: "Thank you for your business! Goods once sold are returnable within 3 days with receipt.",
+    currency: "PKR",
+    locale: "en-US",
   },
   printer: {
     receipt_width: "80mm",

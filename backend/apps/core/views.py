@@ -7,6 +7,26 @@ from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from apps.core.constants import DEVELOPED_BY, POWERED_BY, PRODUCT_NAME, SUPPORT_EMAILS
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def about_software(_request: Request) -> Response:
+    """
+    The software product's own identity, for About Software / Help / Contact
+    Support only. Never used for the customer's own business branding, which
+    lives on the Company model instead.
+    """
+    return Response(
+        {
+            "product_name": PRODUCT_NAME,
+            "developed_by": DEVELOPED_BY,
+            "powered_by": POWERED_BY,
+            "support_emails": SUPPORT_EMAILS,
+        }
+    )
+
 
 @api_view(["GET"])
 @permission_classes([AllowAny])

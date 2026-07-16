@@ -1,12 +1,19 @@
-# Al Shams Traders — ERP & Smart POS
+# Smart POS Software
 
-A commercial ERP and Point-of-Sale platform built for Pakistan's Karyana stores,
-Gala Mandi, rice and flour shops, wholesale grocers, and general stores.
+A commercial ERP and Point-of-Sale platform for wholesale and retail
+businesses — inventory (bag/kg/gram/piece/packet/carton), POS, purchasing,
+customer/supplier ledgers, and accounting, in English and Urdu.
 
-> **Status: Version 1.0.0 — Production Release.** Frontend, backend, database,
+Every business's own name, logo, and contact details are configured once
+during first-run setup and shown everywhere — the software product's own
+identity only ever appears in **Settings → About**.
+
+> **Status: Version 1.0.1 — Production Release.** Frontend, backend, database,
 > desktop application, and documentation are complete. See
-> [CHANGELOG.md](CHANGELOG.md) for what shipped in this release and
-> [PROJECT_HANDOVER.md](PROJECT_HANDOVER.md) for the full handover record.
+> [CHANGELOG.md](CHANGELOG.md) for what shipped in this release,
+> [FINAL_ACCEPTANCE_REPORT.md](FINAL_ACCEPTANCE_REPORT.md) for the acceptance
+> test record, and [PROJECT_HANDOVER.md](PROJECT_HANDOVER.md) for the full
+> handover.
 
 ---
 
@@ -126,4 +133,4 @@ npm run build          # production build
 
 ---
 
-© 2026 Al Shams Traders. All rights reserved.
+© 2026 Tech Fact Official. All rights reserved.

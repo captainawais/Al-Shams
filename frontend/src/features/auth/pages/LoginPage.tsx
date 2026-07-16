@@ -10,6 +10,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ApiError } from "@/lib/api/api-error";
 import { env } from "@/config/env";
+import { PRODUCT_NAME } from "@/constants/app";
+import { useBranding } from "@/lib/branding/useBranding";
 import { useAuth } from "@/features/auth/auth-provider";
 import { loginSchema, type LoginFormValues } from "@/features/auth/schemas";
 import { paths } from "@/app/router/paths";
@@ -21,6 +23,8 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const [showPassword, setShowPassword] = useState(false);
+  const { data: branding } = useBranding();
+  const brandName = branding?.name?.trim() || PRODUCT_NAME;
 
   const redirectTo = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname ?? paths.dashboard;
 
@@ -62,7 +66,7 @@ export default function LoginPage() {
       <div className="space-y-2">
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">{t("signIn")}</h1>
         <p className="text-sm text-muted-foreground">
-          {t("signInDescription", { appName: env.appName })}
+          {t("signInDescription", { appName: brandName })}
         </p>
       </div>
 

@@ -32,8 +32,6 @@
   "description": "تفصیل",
   "createdAt": "تاریخِ تخلیق",
   "updatedAt": "تازہ کاری",
-  "appName": "الشمس ٹریڈرز",
-  "appTagline": "ای آر پی اور اسمارٹ پی او ایس",
   "globalSearchPlaceholder": "مصنوعات، گاہک، انوائسز تلاش کریں…",
   "notifications": "اطلاعات",
   "notificationsUnread": "اطلاعات ({{count}} غیر پڑھی)",

@@ -11,7 +11,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { formatCurrency, formatDateTime } from "@/lib/utils/format";
-import { env } from "@/config/env";
+import { PRODUCT_NAME } from "@/constants/app";
+import { useReceiptProfile } from "@/lib/branding/useBranding";
 import type { PosSaleResponse } from "../types";
 
 /**
@@ -29,7 +30,10 @@ export function PosReceiptDialog({
   onClose: () => void;
 }) {
   const { t } = useTranslation("pos");
+  const { data: receiptProfile } = useReceiptProfile();
   if (!sale) return null;
+
+  const brandName = receiptProfile?.name?.trim() || PRODUCT_NAME;
 
   return (
     <Dialog open={Boolean(sale)} onOpenChange={(open) => !open && onClose()}>
@@ -49,8 +53,21 @@ export function PosReceiptDialog({
         {/* Receipt body — also the print target. */}
         <div id="pos-receipt" className="space-y-3 rounded-lg border border-dashed border-border p-4 text-sm">
           <div className="text-center">
-            <p className="font-semibold text-foreground">{env.appName}</p>
+            {receiptProfile?.logo_url && (
+              <img src={receiptProfile.logo_url} alt="" className="mx-auto mb-2 h-10 w-10 object-contain" />
+            )}
+            <p className="font-semibold text-foreground">{brandName}</p>
+            {receiptProfile?.address && (
+              <p className="text-xs text-muted-foreground">{receiptProfile.address}</p>
+            )}
+            {receiptProfile?.phone && <p className="text-xs text-muted-foreground">{receiptProfile.phone}</p>}
+            {receiptProfile?.tax_number && (
+              <p className="text-xs text-muted-foreground">NTN: {receiptProfile.tax_number}</p>
+            )}
             <p className="text-xs text-muted-foreground">{formatDateTime(sale.created_at)}</p>
+            {receiptProfile?.receipt_header && (
+              <p className="pt-1 text-xs text-muted-foreground">{receiptProfile.receipt_header}</p>
+            )}
           </div>
           <Separator />
           <div className="flex justify-between">
@@ -96,7 +113,9 @@ export function PosReceiptDialog({
               </span>
             </div>
           )}
-          <p className="pt-2 text-center text-xs text-muted-foreground">{t("thankYou")}</p>
+          <p className="pt-2 text-center text-xs text-muted-foreground">
+            {receiptProfile?.receipt_footer || t("thankYou")}
+          </p>
         </div>
 
         <DialogFooter className="sm:justify-between">

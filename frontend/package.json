@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Al Shams Traders ERP & Smart POS — enterprise inventory, sales, and accounting platform.",
+  "description": "Smart POS Software — enterprise inventory, sales, and accounting platform.",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",

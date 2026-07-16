@@ -1,5 +1,5 @@
 """
-Base Django settings for the Al Shams Traders ERP backend.
+Base Django settings for the Smart POS Software backend.
 
 Settings are split into base / dev / prod so that a production deploy can never
 accidentally inherit a development convenience (DEBUG, permissive CORS, a

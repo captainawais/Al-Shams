@@ -4,8 +4,8 @@ import { Sun, X } from "lucide-react";
 import { NAVIGATION } from "@/constants/navigation";
 import { useAuth } from "@/features/auth/auth-provider";
 import { cn } from "@/lib/utils/cn";
-import { env } from "@/config/env";
-import { APP_VERSION } from "@/constants/app";
+import { APP_TAGLINE, APP_VERSION, PRODUCT_NAME } from "@/constants/app";
+import { useBranding } from "@/lib/branding/useBranding";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
@@ -22,6 +22,8 @@ interface SidebarProps {
 export function Sidebar({ open, onClose }: SidebarProps) {
   const { t } = useTranslation("navigation");
   const { can } = useAuth();
+  const { data: branding } = useBranding();
+  const brandName = branding?.name?.trim() || PRODUCT_NAME;
 
   const sections = NAVIGATION.map((section) => ({
     ...section,
@@ -48,12 +50,16 @@ export function Sidebar({ open, onClose }: SidebarProps) {
         {/* Brand */}
         <div className="flex h-16 items-center justify-between gap-2 border-b border-sidebar-border px-5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-sidebar-accent text-sidebar-accent-foreground">
-              <Sun className="h-5 w-5" />
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-sidebar-accent text-sidebar-accent-foreground">
+              {branding?.logo_url ? (
+                <img src={branding.logo_url} alt="" className="h-full w-full object-cover" />
+              ) : (
+                <Sun className="h-5 w-5" />
+              )}
             </div>
             <div className="leading-tight">
-              <p className="text-sm font-semibold text-white">{env.appName}</p>
-              <p className="text-[11px] text-sidebar-foreground/70">ERP &amp; Smart POS</p>
+              <p className="truncate text-sm font-semibold text-white">{brandName}</p>
+              <p className="text-[11px] text-sidebar-foreground/70">{APP_TAGLINE}</p>
             </div>
           </div>
           <Button
@@ -109,7 +115,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
 
         <div className="border-t border-sidebar-border p-4">
           <p className="text-[11px] text-sidebar-foreground/50">
-            v{APP_VERSION} · © {new Date().getFullYear()} {env.appName}
+            v{APP_VERSION} · © {new Date().getFullYear()} {brandName}
           </p>
         </div>
       </aside>

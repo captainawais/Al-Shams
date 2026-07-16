@@ -1,10 +1,10 @@
 {
-  "name": "al-shams-erp-desktop",
+  "name": "smart-pos-software-desktop",
   "version": "1.0.0",
-  "description": "Al Shams Traders ERP & Smart POS — desktop application",
+  "description": "Smart POS Software — desktop application",
   "main": "main.js",
   "private": true,
-  "author": "Al Shams Traders",
+  "author": "Tech Fact Official",
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --win"
@@ -14,9 +14,9 @@
     "electron-builder": "^25.1.8"
   },
   "build": {
-    "appId": "com.alshamstraders.erp",
-    "productName": "Al Shams Traders ERP",
-    "copyright": "Copyright © 2026 Al Shams Traders",
+    "appId": "com.techfactofficial.smartpos",
+    "productName": "Smart POS Software",
+    "copyright": "Copyright © 2026 Tech Fact Official",
     "asar": true,
     "directories": {
       "output": "release",
@@ -63,7 +63,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Al Shams Traders ERP"
+      "shortcutName": "Smart POS Software"
     }
   }
 }

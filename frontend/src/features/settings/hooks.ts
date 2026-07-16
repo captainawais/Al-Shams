@@ -28,6 +28,19 @@ export function useUpdateSettings() {
   });
 }
 
+/** Upload/replace the business logo — updates the sidebar, receipts, and login screen. */
+export function useUploadLogo() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (file: File) => settingsService.uploadLogo(file),
+    onSuccess: (updated) => {
+      qc.setQueryData(settingsKeys.all, updated);
+      toast.success("Logo updated.");
+    },
+    onError: () => toast.error("Could not upload the logo."),
+  });
+}
+
 /** Available backups, newest first. */
 export function useBackups() {
   return useQuery({

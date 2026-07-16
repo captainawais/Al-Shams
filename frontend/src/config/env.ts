@@ -27,8 +27,12 @@ export const env = Object.freeze({
   apiBaseUrl: readString(import.meta.env.VITE_API_BASE_URL, "http://localhost:8000/api/v1"),
   /** Request timeout in milliseconds. */
   apiTimeout: readNumber(import.meta.env.VITE_API_TIMEOUT, 30_000),
-  /** Display name used across the UI, receipts, and titles. */
-  appName: readString(import.meta.env.VITE_APP_NAME, "Al Shams Traders"),
+  /**
+   * Fallback product name shown only before a business is configured (the
+   * Setup Wizard) or before the live `/branding/` call resolves. Once a
+   * business exists, its own name is shown instead — see `useBrandName()`.
+   */
+  appName: readString(import.meta.env.VITE_APP_NAME, "Smart POS Software"),
   /** ISO currency code used for money formatting. */
   currency: readString(import.meta.env.VITE_DEFAULT_CURRENCY, "PKR"),
   /** BCP-47 locale used for number/date formatting. */

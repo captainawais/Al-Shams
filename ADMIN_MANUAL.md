@@ -69,4 +69,14 @@ DEPLOYMENT_GUIDE.md.
 Products, categories, and brands each have an English name, an Urdu name,
 and a list of alternate/Roman-Urdu search terms ("aliases"). Fill in the
 Urdu name and a few common alternate spellings when adding a product so
-staff can find it regardless of which language they search in.
+staff can find it regardless of which language they search in — a built-in
+list of common grocery terms (rice/chawal/چاول, sugar/cheeni/چینی, and
+similar) already works everywhere without any setup; the alias field is for
+your own shop's nicknames on top of that.
+
+## About Software
+
+**Settings → About** shows the software product's own name and version, who
+built it, and how to reach support — this is the only place that
+information appears; everywhere else in the app shows your own business
+name and logo instead.

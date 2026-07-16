@@ -7,6 +7,7 @@ import { CompanySettingsTab } from "@/features/settings/components/CompanySettin
 import { PrinterSettingsTab } from "@/features/settings/components/PrinterSettingsTab";
 import { PreferencesTab } from "@/features/settings/components/PreferencesTab";
 import { BackupTab } from "@/features/settings/components/BackupTab";
+import { AboutTab } from "@/features/settings/components/AboutTab";
 
 /**
  * Settings hub. Each section is its own component with its own form and save
@@ -35,6 +36,7 @@ export default function SettingsPage() {
           <TabsTrigger value="printer">Printing</TabsTrigger>
           <TabsTrigger value="preferences">Business Rules</TabsTrigger>
           <TabsTrigger value="backup">Backup &amp; Restore</TabsTrigger>
+          <TabsTrigger value="about">About</TabsTrigger>
         </TabsList>
 
         <TabsContent value="company">
@@ -48,6 +50,9 @@ export default function SettingsPage() {
         </TabsContent>
         <TabsContent value="backup">
           <BackupTab backup={settings.backup} />
+        </TabsContent>
+        <TabsContent value="about">
+          <AboutTab />
         </TabsContent>
       </Tabs>
     </div>

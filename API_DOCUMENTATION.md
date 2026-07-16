@@ -33,10 +33,22 @@ previous one is blacklisted.
 | Method | Path | Body | Response |
 | --- | --- | --- | --- |
 | GET | `setup/status/` | — | `{is_configured: bool}` |
-| POST | `setup/initialize/` | multipart: `business_name`, `business_type?`, `owner_name?`, `phone?`, `address?`, `logo?` (file), `printer_name?`, `printer_paper_width?`, `printer_paper_height?`, `admin_username`, `admin_password` | 201, or 409 if already configured |
+| POST | `setup/initialize/` | multipart: `business_name`, `business_type?`, `owner_name?`, `phone?`, `whatsapp?`, `email?`, `address?`, `logo?` (file), `language?`, `currency?`, `printer_name?`, `printer_paper_width?`, `printer_paper_height?`, `receipt_header?`, `receipt_footer?`, `admin_username`, `admin_password` | 201, or 409 if already configured |
 
 `setup/initialize/` can only ever succeed once — it refuses outright the
 moment any `User` row exists.
+
+## Public branding (no auth)
+
+Needed on the pre-login sign-in screen and in the sidebar for every signed-in
+role — deliberately separate from `settings/company/`, which requires the
+`settings.view` permission most roles don't hold.
+
+| Method | Path | Response |
+| --- | --- | --- |
+| GET | `branding/` | `{name, logo_url, currency, locale}` — minimal, no contact details |
+| GET | `receipt-profile/` | `{name, logo_url, address, phone, tax_number, receipt_header, receipt_footer, currency}` — requires sign-in (any role), for the POS receipt template |
+| GET | `about/` | `{product_name, developed_by, powered_by, support_emails}` — the software's own identity, for Settings → About only |
 
 ## Users & roles — requires `user.manage`
 
@@ -158,18 +170,55 @@ a balance due.
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| GET | `settings/company/` | singleton company profile |
-| PATCH | `settings/company/` | update profile/printer/receipt settings |
-| GET | `settings/backups/` | `{last_backup}` |
-| POST | `settings/backups/` | triggers `manage.py backup_db` synchronously |
+| GET | `settings/company/` | full `{company, printer, preferences, backup}` document |
+| PATCH | `settings/company/` | body: any one (or more) of `{company, printer, preferences, backup}` — each section is sent whole (not a true partial), matching each Settings tab's own save action |
+| POST | `settings/company/logo/` | multipart: `logo` (file) — returns the updated document |
+| GET | `settings/backups/` | array of `{id, created_at, size_bytes, kind}` — every `.dump` file on disk, newest first |
+| POST | `settings/backups/` | triggers `manage.py backup_db` synchronously; 500 with a clean `{"detail": ...}` if the database isn't PostgreSQL |
+| GET | `settings/backups/{id}/download/` | streams the backup file |
+| POST | `settings/backups/{id}/restore/` | triggers `manage.py restore_db {id} --yes` synchronously |
+
+### `GET/PATCH settings/company/` shape
+
+```json
+{
+  "company": {
+    "name": "Karachi Grocers", "legal_name": null, "business_type": "Grocery",
+    "tax_number": null, "phone": "0300...", "whatsapp": "0300...", "email": "...",
+    "address": "...", "city": null, "logo_url": "http://.../company/logo.png",
+    "receipt_header": "Welcome!", "receipt_footer": "Thank you!",
+    "currency": "PKR", "locale": "en"
+  },
+  "printer": {
+    "receipt_width": "80mm", "auto_print": true, "print_logo": true,
+    "print_tax_number": false, "copies": 1
+  },
+  "preferences": {
+    "default_tax_rate": "0.00", "allow_below_cost": false,
+    "enforce_credit_limit": true, "warn_negative_stock": true, "overdue_after_days": 30
+  },
+  "backup": {
+    "auto_backup_enabled": false, "frequency": "daily",
+    "retention_count": 7, "last_backup_at": null
+  }
+}
+```
+
+`preferences` and `backup.frequency`/`.retention_count`/`.auto_backup_enabled`
+persist correctly but are **not yet enforced/scheduled** — see
+PROJECT_HANDOVER.md.
 
 ## Activity — authenticated (no extra permission)
 
-| Method | Path |
-| --- | --- |
-| GET | `notifications/` (scoped to the current user) |
-| POST | `notifications/{id}/read/`, `notifications/read_all/` |
-| GET | `activity-logs/` (optional `?user_id=`) |
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET | `notifications/` | scoped to the current user; **unpaginated** — a bare array, not `{count, results}` |
+| POST | `notifications/{id}/read/`, `notifications/read_all/` | note the underscore in `read_all` |
+| GET | `activity-logs/` | optional `?user_id=`; human-readable action summaries |
+
+There is no `/audit-logs/` endpoint — the frontend has UI for a separate
+field-level audit-diff view, but no backend audit-diffing system exists yet
+(v2.0 item). It renders an empty list rather than erroring.
 
 ## Health check (no auth)
 

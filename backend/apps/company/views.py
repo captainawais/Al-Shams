@@ -9,15 +9,63 @@ from django.conf import settings as django_settings
 from django.core.management import call_command
 from django.http import FileResponse
 from rest_framework import status, viewsets
-from rest_framework.decorators import action
+from rest_framework.decorators import action, api_view, permission_classes
+from rest_framework.parsers import MultiPartParser
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.request import Request
 from rest_framework.response import Response
 
 from apps.accounts.constants import Permission
 from apps.company.models import Company
-from apps.company.serializers import CompanySerializer
+from apps.company.serializers import CompanySerializer, LogoUploadSerializer
 from apps.core.permissions import HasPermission, HasReadWritePermission
 
 BACKUP_DIR = Path(django_settings.BASE_DIR) / "backups"
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def branding(_request: Request) -> Response:
+    """
+    Public, unauthenticated: the customer's own business name/logo — needed
+    on the (pre-login) sign-in screen and in the sidebar for every signed-in
+    role, regardless of who has the `settings.view` permission.
+
+    Deliberately minimal: no contact details, tax numbers, or anything else
+    that shouldn't be visible before signing in.
+    """
+    company = Company.get_instance()
+    return Response(
+        {
+            "name": company.name,
+            "logo_url": company.logo.url if company.logo else None,
+            "currency": company.currency,
+            "locale": company.locale,
+        }
+    )
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def receipt_profile(_request: Request) -> Response:
+    """
+    Everything the POS receipt template needs — any signed-in role can print
+    a sale, so this only requires authentication, not `settings.view` (which
+    cashiers and sales staff don't hold).
+    """
+    company = Company.get_instance()
+    return Response(
+        {
+            "name": company.name,
+            "logo_url": company.logo.url if (company.logo and company.print_logo) else None,
+            "address": company.address,
+            "phone": company.phone,
+            "tax_number": company.tax_id if company.print_tax_number else None,
+            "receipt_header": company.receipt_header,
+            "receipt_footer": company.receipt_footer,
+            "currency": company.currency,
+        }
+    )
 
 
 class CompanyViewSet(viewsets.ViewSet):
@@ -50,6 +98,15 @@ class CompanyViewSet(viewsets.ViewSet):
     def partial_update(self, request, pk=None):
         """Partial update company settings."""
         return self.update(request, pk)
+
+    @action(detail=False, methods=["post"], parser_classes=[MultiPartParser])
+    def logo(self, request):
+        """Upload/replace the business logo. Multipart, unlike the JSON settings PATCH."""
+        company = Company.get_instance()
+        serializer = LogoUploadSerializer(company, data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(CompanySerializer(company).data)
 
 
 def _backup_record(path: Path) -> dict:

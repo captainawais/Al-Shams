@@ -80,6 +80,7 @@ export const endpoints = {
   },
   settings: {
     company: "/settings/company/",
+    companyLogo: "/settings/company/logo/",
     preferences: "/settings/preferences/",
     backups: "/settings/backups/",
     backupDownload: (id: string) => `/settings/backups/${id}/download/`,
@@ -89,4 +90,7 @@ export const endpoints = {
     status: "/setup/status/",
     initialize: "/setup/initialize/",
   },
+  branding: "/branding/",
+  receiptProfile: "/receipt-profile/",
+  about: "/about/",
 } as const;

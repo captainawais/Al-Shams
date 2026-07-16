@@ -11,7 +11,7 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
 
-from apps.core.views import health_check
+from apps.core.views import about_software, health_check
 
 api_v1 = [
     path("auth/", include("apps.accounts.urls")),
@@ -27,6 +27,7 @@ api_v1 = [
     path("", include("apps.company.urls")),
     path("", include("apps.activity.urls")),
     path("", include("apps.setup.urls")),
+    path("about/", about_software, name="about-software"),
 ]
 
 urlpatterns = [

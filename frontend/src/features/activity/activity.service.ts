@@ -26,7 +26,7 @@ export const activityService = {
 
   markAllNotificationsRead(): Promise<void> {
     if (env.useMocks) return activityMock.markAllRead();
-    return apiPost("/notifications/read-all/");
+    return apiPost("/notifications/read_all/");
   },
 
   async listActivity(filters: ActivityFilters = {}): Promise<Page<ActivityLog>> {
@@ -41,17 +41,11 @@ export const activityService = {
 
   async listAudit(filters: AuditFilters = {}): Promise<Page<AuditLog>> {
     if (env.useMocks) return activityMock.listAudit(filters);
+    // Field-level audit diffing has no backend endpoint yet (only the
+    // human-readable activity log does) — return an empty page rather than
+    // hit a route that doesn't exist. See PROJECT_HANDOVER.md.
     const page = filters.page ?? 1;
     const pageSize = filters.pageSize ?? 10;
-    const response = await apiGet<PaginatedResponse<AuditLog>>("/audit-logs/", {
-      params: {
-        page,
-        page_size: pageSize,
-        search: filters.search || undefined,
-        operation: filters.operation || undefined,
-        entity: filters.entity || undefined,
-      },
-    });
-    return toPage(response, page, pageSize);
+    return { items: [], total: 0, page, pageSize, totalPages: 1 };
   },
 };

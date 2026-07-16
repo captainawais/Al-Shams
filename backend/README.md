@@ -1,6 +1,6 @@
-# Al Shams Traders ERP — Backend
+# Smart POS Software — Backend
 
-Django + Django REST Framework API for the Al Shams Traders ERP & Smart POS.
+Django + Django REST Framework API for Smart POS Software.
 
 > **This service is the authority.** The frontend's permission matrix only
 > decides which menus to draw; every request is authorised here. Likewise all

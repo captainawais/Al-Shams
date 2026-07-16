@@ -32,6 +32,19 @@ export const settingsService = {
     return apiPatch<Settings>(endpoints.settings.company, patch);
   },
 
+  async uploadLogo(file: File): Promise<Settings> {
+    if (env.useMocks) {
+      const current = await settingsMock.get();
+      const url = URL.createObjectURL(file);
+      return settingsMock.update({ company: { ...current.company, logo_url: url } });
+    }
+    const form = new FormData();
+    form.append("logo", file);
+    return apiPost<Settings>(endpoints.settings.companyLogo, form, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+  },
+
   listBackups(): Promise<BackupRecord[]> {
     if (env.useMocks) return settingsMock.listBackups();
     return apiGet<BackupRecord[]>("/settings/backups/");

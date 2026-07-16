@@ -84,23 +84,38 @@ cd frontend && npm run build:electron
 cd ../desktop && npm install && npm run dist
 ```
 
-Output: `desktop/release/Al Shams Traders ERP Setup <version>.exe` (NSIS,
+Output: `desktop/release/Smart POS Software Setup <version>.exe` (NSIS,
 ~85 MB — most of it is the Chromium/Electron runtime, not application code).
+
+### Troubleshooting logs
+
+Two log files exist purely for support/debugging — the customer is never
+shown their contents, only a clean summary message:
+
+- `%APPDATA%/Smart POS Software/logs/startup.log` — Electron main-process
+  failures (missing Python, PostgreSQL auth failures, migration errors,
+  backend server not starting).
+- `backend/logs/django-error.log` (inside the install directory) — any
+  unhandled 500 from the Django backend while the app is running.
 
 ### Known gaps in the installer (documented, not hidden)
 
-- **Unsigned binary.** `signtool.exe` runs during the build but has no
-  certificate configured, so Windows SmartScreen will show an "unknown
-  publisher" warning on first run. Fix: purchase a code-signing certificate
-  and set `CSC_LINK`/`CSC_KEY_PASSWORD` (electron-builder's standard
-  mechanism) before running `npm run dist`.
+- **Unsigned binary — confirmed reproducible.** `signtool.exe` runs during
+  the build but has no certificate configured. During this release's
+  acceptance testing, Windows SmartScreen actually intercepted the freshly
+  built, freshly installed `Smart POS Software.exe` on its first launch (a
+  new binary hash has no reputation yet, so this recurs on every rebuild
+  until it's signed). The customer must click "More info" → "Run anyway" the
+  first time. Fix: purchase a code-signing certificate and set
+  `CSC_LINK`/`CSC_KEY_PASSWORD` (electron-builder's standard mechanism)
+  before running `npm run dist`.
 - **First launch needs internet** for the one-time `pip install` step. A
   fully offline installer would need to vendor Python wheels for every
   dependency in `requirements/prod.txt` — not done for v1.0.
-- **Tested via silent install (`/S`) and process-level verification on this
-  build machine**, not on a separate, genuinely clean customer machine — see
-  PROJECT_HANDOVER.md for exactly what was and wasn't possible to verify in
-  this environment, and what to check before shipping to a real customer.
+- **Tested via silent install (`/S`), launch, uninstall, and reinstall on
+  this build machine** — all four completed without error — but not on a
+  separate, genuinely clean customer machine. See PROJECT_HANDOVER.md for
+  exactly what was and wasn't possible to verify in this environment.
 
 ---
 

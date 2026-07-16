@@ -1,9 +1,8 @@
-# Al Shams Traders — ERP & Smart POS (Frontend)
+# Smart POS Software (Frontend)
 
-A commercial-grade ERP and Point-of-Sale platform for Pakistan's Karyana stores,
-Gala Mandi, rice/flour shops, wholesale grocers, and general stores. This
-repository contains the **frontend**, built to integrate with a separate
-**Django + Django REST Framework + PostgreSQL** backend.
+A commercial-grade ERP and Point-of-Sale platform for wholesale and retail
+businesses. This repository contains the **frontend**, built to integrate
+with a separate **Django + Django REST Framework + PostgreSQL** backend.
 
 > The UI is completely backend-independent. It talks to the outside world only
 > through a typed **service layer**, so connecting the real Django API is a
@@ -152,4 +151,4 @@ the customer data but not yet given a UI.
 
 ---
 
-© Al Shams Traders. Built to enterprise standards for real-world deployment.
+© Tech Fact Official. Built to enterprise standards for real-world deployment.

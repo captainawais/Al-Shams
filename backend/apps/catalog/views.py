@@ -30,7 +30,7 @@ class CategoryViewSet(viewsets.ModelViewSet):
 
     # Lexicon-aware search so "chawal" also finds a category named "Rice".
     filter_backends = [DjangoFilterBackend, LexiconSearchFilter, OrderingFilter]
-    search_fields = ["name", "name_ur", "description"]
+    search_fields = ["name", "name_ur", "aliases", "description"]
     ordering_fields = ["name", "created_at"]
     ordering = ["name"]
 
@@ -50,7 +50,7 @@ class BrandViewSet(viewsets.ModelViewSet):
     write_permission = Permission.PRODUCT_MANAGE
 
     filter_backends = [DjangoFilterBackend, LexiconSearchFilter, OrderingFilter]
-    search_fields = ["name", "name_ur", "description"]
+    search_fields = ["name", "name_ur", "aliases", "description"]
     ordering_fields = ["name", "created_at"]
     ordering = ["name"]
 
@@ -89,7 +89,7 @@ class ProductViewSet(viewsets.ModelViewSet):
 
     filter_backends = [DjangoFilterBackend, LexiconSearchFilter, OrderingFilter]
     filterset_fields = ["category", "brand", "base_unit"]
-    search_fields = ["name", "name_ur", "sku", "category__name", "brand__name"]
+    search_fields = ["name", "name_ur", "sku", "aliases", "category__name", "brand__name"]
     ordering_fields = ["name", "sku", "retail_price", "created_at"]
     ordering = ["name"]
 

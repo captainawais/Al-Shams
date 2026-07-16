@@ -1,6 +1,6 @@
 # Installation Guide
 
-Two ways to run Al Shams Traders ERP:
+Two ways to run Smart POS Software:
 
 1. **Desktop app (recommended for shop owners)** — a single Windows installer.
    No command line required after installation.
@@ -12,7 +12,7 @@ Two ways to run Al Shams Traders ERP:
 
 ### Prerequisites
 
-Install these once, before running the Al Shams Traders ERP installer:
+Install these once, before running the Smart POS Software installer:
 
 | Requirement | Why | Where to get it |
 | --- | --- | --- |
@@ -23,10 +23,13 @@ Install these once, before running the Al Shams Traders ERP installer:
 
 ### Installing the application
 
-1. Run `Al Shams Traders ERP Setup 1.0.0.exe`.
-2. Choose an install location (or accept the default) and finish the wizard.
-3. A shortcut is created in the Start Menu automatically.
-4. Launch **Al Shams Traders ERP** from the Start Menu.
+1. Run `Smart POS Software Setup 1.0.0.exe`.
+2. Windows SmartScreen may show an "unknown publisher" warning the first
+   time (the installer isn't code-signed yet) — click **More info → Run
+   anyway** to continue.
+3. Choose an install location (or accept the default) and finish the wizard.
+4. A shortcut is created in the Start Menu automatically.
+5. Launch **Smart POS Software** from the Start Menu.
 
 ### First launch
 
@@ -40,9 +43,10 @@ beyond the two prompts below):
    this once to create its own database and account; it is never stored.
 3. Run the database migrations automatically.
 4. Show the **First-Run Setup Wizard**, where you enter:
-   - Business Name and Logo
-   - Owner Name, Phone Number, Address, Business Type
-   - Printer and Receipt settings
+   - Business Name, Business Type, and Logo
+   - Owner Name, Phone Number, WhatsApp, Email, Address
+   - Language and Currency
+   - Printer name, paper size, and Receipt Header/Footer text
    - Administrator username and password (for signing in to the app)
 5. Once the wizard finishes, you're taken to the sign-in screen. Sign in with
    the administrator account you just created — you can now start adding
