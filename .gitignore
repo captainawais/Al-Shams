@@ -10,6 +10,15 @@ node_modules/
 dist/
 build/
 *.local
+*.tsbuildinfo
+
+# Desktop (Electron): desktop/build/ holds committed source assets (the app
+# icon), not build output — carve it out of the generic `build/` ignore above.
+!desktop/build/
+!desktop/build/**
+desktop/node_modules/
+desktop/release/
+desktop/release2/
 
 # Environment — never commit real secrets; commit .env.example instead
 .env
@@ -27,6 +36,7 @@ env/
 *.sqlite3
 staticfiles/
 mediafiles/
+backups/
 
 # Editor / OS
 .idea/
