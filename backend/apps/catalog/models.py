@@ -43,6 +43,12 @@ class Category(BaseModel):
     """Product category (Rice, Flour, Spices…)."""
 
     name = models.CharField(max_length=120, unique=True, db_index=True)
+    name_ur = models.CharField(max_length=120, blank=True, default="", help_text="Urdu display name.")
+    aliases = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="Alternate spellings (Roman Urdu, Urdu) so search matches regardless of script.",
+    )
     description = models.TextField(blank=True, null=True)
 
     class Meta:
@@ -58,6 +64,12 @@ class Brand(BaseModel):
     """Product brand / manufacturer (National, Dalda…)."""
 
     name = models.CharField(max_length=120, unique=True, db_index=True)
+    name_ur = models.CharField(max_length=120, blank=True, default="", help_text="Urdu display name.")
+    aliases = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="Alternate spellings (Roman Urdu, Urdu) so search matches regardless of script.",
+    )
     description = models.TextField(blank=True, null=True)
 
     class Meta:
@@ -98,6 +110,12 @@ class Product(BaseModel):
 
     sku = models.CharField(max_length=40, unique=True, db_index=True, verbose_name="SKU")
     name = models.CharField(max_length=150, db_index=True)
+    name_ur = models.CharField(max_length=150, blank=True, default="", help_text="Urdu display name.")
+    aliases = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="Alternate spellings (Roman Urdu, Urdu) so search matches regardless of script.",
+    )
     description = models.TextField(blank=True, null=True)
 
     category = models.ForeignKey(

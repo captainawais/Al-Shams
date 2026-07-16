@@ -9,6 +9,10 @@ export type StockStatus = "in_stock" | "low_stock" | "out_of_stock";
 export interface Product extends BaseEntity {
   sku: string;
   name: string;
+  /** Urdu display name, shown when the UI language is Urdu. */
+  name_ur: string;
+  /** Alternate spellings (Roman Urdu, Urdu) so search matches regardless of script. */
+  aliases: string[];
   /** Category & brand are referenced by id, with denormalised names for display. */
   category_id: ID | null;
   category_name: string | null;
@@ -33,6 +37,8 @@ export interface Product extends BaseEntity {
 export interface ProductInput {
   sku: string;
   name: string;
+  name_ur?: string;
+  aliases?: string[];
   category_id: ID | null;
   brand_id: ID | null;
   base_unit: UnitType;

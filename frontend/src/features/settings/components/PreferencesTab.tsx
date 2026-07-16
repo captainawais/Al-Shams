@@ -1,14 +1,24 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Save, SlidersHorizontal } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { Languages, Save, SlidersHorizontal } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { applyApiErrorsToForm } from "@/lib/api/form-errors";
 import { useUpdateSettings } from "@/features/settings/hooks";
+import { useLanguage } from "@/app/providers/language-provider";
+import { LANGUAGE_META, SUPPORTED_LANGUAGES, type SupportedLanguage } from "@/lib/i18n/config";
 import type { BusinessPreferences } from "@/features/settings/types";
 
 const schema = z.object({
@@ -28,6 +38,8 @@ type FormValues = z.infer<typeof schema>;
  * rules server-side, so toggling them here never weakens actual data integrity.
  */
 export function PreferencesTab({ preferences }: { preferences: BusinessPreferences }) {
+  const { t } = useTranslation("settings");
+  const { language, setLanguage } = useLanguage();
   const mutation = useUpdateSettings();
 
   const form = useForm<FormValues>({
@@ -47,7 +59,36 @@ export function PreferencesTab({ preferences }: { preferences: BusinessPreferenc
   };
 
   return (
-    <Form {...form}>
+    <div className="space-y-4">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Languages className="h-4 w-4" /> {t("language")}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center justify-between rounded-lg border border-border p-3">
+            <div className="space-y-0.5">
+              <p className="text-sm font-medium text-foreground">{t("language")}</p>
+              <p className="text-sm text-muted-foreground">{t("languageDescription")}</p>
+            </div>
+            <Select value={language} onValueChange={(value) => setLanguage(value as SupportedLanguage)}>
+              <SelectTrigger className="w-40">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {SUPPORTED_LANGUAGES.map((lng) => (
+                  <SelectItem key={lng} value={lng}>
+                    {LANGUAGE_META[lng].nativeLabel}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Form {...form}>
       <form onSubmit={form.handleSubmit(submit)} className="space-y-4">
         <Card>
           <CardHeader>
@@ -131,6 +172,7 @@ export function PreferencesTab({ preferences }: { preferences: BusinessPreferenc
           </Button>
         </div>
       </form>
-    </Form>
+      </Form>
+    </div>
   );
 }

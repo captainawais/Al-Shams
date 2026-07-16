@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useLocation, useNavigate, Link } from "react-router-dom";
 import { Eye, EyeOff, LogIn } from "lucide-react";
 import { toast } from "sonner";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,6 +16,7 @@ import { paths } from "@/app/router/paths";
 
 /** Credential sign-in screen. Validates client-side, then delegates to authService. */
 export default function LoginPage() {
+  const { t } = useTranslation("auth");
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -35,7 +37,7 @@ export default function LoginPage() {
   const onSubmit = async (values: LoginFormValues) => {
     try {
       const user = await login({ identifier: values.identifier, password: values.password });
-      toast.success(`Welcome back, ${user.full_name.split(" ")[0]}!`);
+      toast.success(t("welcomeBack", { name: user.full_name.split(" ")[0] }));
       navigate(redirectTo, { replace: true });
     } catch (error) {
       if (error instanceof ApiError) {
@@ -50,7 +52,7 @@ export default function LoginPage() {
           setError("password", { message: error.message });
         }
       } else {
-        toast.error("Unexpected error. Please try again.");
+        toast.error(t("unexpectedError"));
       }
     }
   };
@@ -58,15 +60,15 @@ export default function LoginPage() {
   return (
     <div className="space-y-8">
       <div className="space-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Sign in</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">{t("signIn")}</h1>
         <p className="text-sm text-muted-foreground">
-          Enter your credentials to access the {env.appName} dashboard.
+          {t("signInDescription", { appName: env.appName })}
         </p>
       </div>
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
         <div className="space-y-2">
-          <Label htmlFor="identifier">Username or email</Label>
+          <Label htmlFor="identifier">{t("usernameOrEmail")}</Label>
           <Input
             id="identifier"
             autoComplete="username"
@@ -79,9 +81,9 @@ export default function LoginPage() {
 
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <Label htmlFor="password">Password</Label>
+            <Label htmlFor="password">{t("password")}</Label>
             <Link to={paths.forgotPassword} className="text-xs font-medium text-primary hover:underline">
-              Forgot password?
+              {t("forgotPassword")}
             </Link>
           </div>
           <div className="relative">
@@ -98,7 +100,7 @@ export default function LoginPage() {
               type="button"
               onClick={() => setShowPassword((v) => !v)}
               className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
-              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-label={showPassword ? t("hidePassword") : t("showPassword")}
             >
               {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
@@ -112,21 +114,20 @@ export default function LoginPage() {
             className="h-4 w-4 rounded border-input text-primary focus:ring-ring"
             {...register("remember")}
           />
-          Keep me signed in
+          {t("keepMeSignedIn")}
         </label>
 
         <Button type="submit" className="w-full" size="lg" loading={isSubmitting}>
           {!isSubmitting && <LogIn className="h-4 w-4" />}
-          Sign in
+          {t("signIn")}
         </Button>
       </form>
 
       {env.useMocks && (
         <div className="rounded-lg border border-dashed border-border bg-muted/40 p-3 text-xs text-muted-foreground">
-          <span className="font-medium text-foreground">Demo mode:</span> sign in with{" "}
+          <span className="font-medium text-foreground">{t("demoModeLabel")}</span> {t("demoModeIntro")}{" "}
           <code className="rounded bg-background px-1 py-0.5 font-mono">owner</code> /{" "}
-          <code className="rounded bg-background px-1 py-0.5 font-mono">alshams</code>. Other roles:
-          manager, cashier, accountant.
+          <code className="rounded bg-background px-1 py-0.5 font-mono">alshams</code>. {t("demoModeOtherRoles")}
         </div>
       )}
     </div>

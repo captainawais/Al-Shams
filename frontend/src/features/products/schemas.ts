@@ -22,6 +22,9 @@ export const productSchema = z
   .object({
     sku: z.string().trim().min(1, "SKU is required").max(40, "SKU is too long"),
     name: z.string().trim().min(1, "Product name is required").max(150, "Name is too long"),
+    name_ur: optionalText(150),
+    /** Comma-separated alternate spellings (Roman Urdu, Urdu) — split into an array on submit. */
+    aliases: optionalText(300),
     category_id: z.string().min(1, "Select a category"),
     brand_id: z.string().optional(),
     base_unit: z.string().min(1, "Select a base unit"),

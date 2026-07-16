@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from django.db.models import Count, F, Q, Sum
+from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import viewsets
+from rest_framework.filters import OrderingFilter
 
 from apps.accounts.constants import Permission
 from apps.catalog.models import Brand, Category, Product, Unit
@@ -14,6 +16,7 @@ from apps.catalog.serializers import (
     UnitSerializer,
 )
 from apps.core.permissions import HasReadWritePermission
+from apps.core.search import LexiconSearchFilter
 from apps.inventory.queries import min_stock_canonical
 
 
@@ -25,7 +28,9 @@ class CategoryViewSet(viewsets.ModelViewSet):
     read_permission = Permission.PRODUCT_VIEW
     write_permission = Permission.PRODUCT_MANAGE
 
-    search_fields = ["name", "description"]
+    # Lexicon-aware search so "chawal" also finds a category named "Rice".
+    filter_backends = [DjangoFilterBackend, LexiconSearchFilter, OrderingFilter]
+    search_fields = ["name", "name_ur", "description"]
     ordering_fields = ["name", "created_at"]
     ordering = ["name"]
 
@@ -44,7 +49,8 @@ class BrandViewSet(viewsets.ModelViewSet):
     read_permission = Permission.PRODUCT_VIEW
     write_permission = Permission.PRODUCT_MANAGE
 
-    search_fields = ["name", "description"]
+    filter_backends = [DjangoFilterBackend, LexiconSearchFilter, OrderingFilter]
+    search_fields = ["name", "name_ur", "description"]
     ordering_fields = ["name", "created_at"]
     ordering = ["name"]
 
@@ -81,8 +87,9 @@ class ProductViewSet(viewsets.ModelViewSet):
     read_permission = Permission.PRODUCT_VIEW
     write_permission = Permission.PRODUCT_MANAGE
 
+    filter_backends = [DjangoFilterBackend, LexiconSearchFilter, OrderingFilter]
     filterset_fields = ["category", "brand", "base_unit"]
-    search_fields = ["name", "sku", "category__name", "brand__name"]
+    search_fields = ["name", "name_ur", "sku", "category__name", "brand__name"]
     ordering_fields = ["name", "sku", "retail_price", "created_at"]
     ordering = ["name"]
 

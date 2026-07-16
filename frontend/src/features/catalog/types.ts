@@ -5,24 +5,36 @@ import type { MockListParams } from "@/lib/api/mock-store";
 /** Product category (e.g. Rice, Flour, Spices). */
 export interface Category extends BaseEntity {
   name: string;
+  /** Urdu display name, shown when the UI language is Urdu. */
+  name_ur: string;
+  /** Alternate spellings (Roman Urdu, Urdu) so search matches regardless of script. */
+  aliases: string[];
   description: string | null;
   product_count: number;
 }
 
 export interface CategoryInput {
   name: string;
+  name_ur?: string;
+  aliases?: string[];
   description?: string | null;
 }
 
 /** Product brand / manufacturer (e.g. National, Dalda). */
 export interface Brand extends BaseEntity {
   name: string;
+  /** Urdu display name, shown when the UI language is Urdu. */
+  name_ur: string;
+  /** Alternate spellings (Roman Urdu, Urdu) so search matches regardless of script. */
+  aliases: string[];
   description: string | null;
   product_count: number;
 }
 
 export interface BrandInput {
   name: string;
+  name_ur?: string;
+  aliases?: string[];
   description?: string | null;
 }
 

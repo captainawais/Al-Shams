@@ -16,7 +16,10 @@ class CategorySerializer(AuditableModelMixin, serializers.ModelSerializer):
 
     class Meta:
         model = Category
-        fields = ("id", "name", "description", "product_count", "is_active", "created_at", "updated_at")
+        fields = (
+            "id", "name", "name_ur", "aliases", "description",
+            "product_count", "is_active", "created_at", "updated_at",
+        )
         read_only_fields = ("id", "product_count", "created_at", "updated_at")
 
 
@@ -25,7 +28,10 @@ class BrandSerializer(AuditableModelMixin, serializers.ModelSerializer):
 
     class Meta:
         model = Brand
-        fields = ("id", "name", "description", "product_count", "is_active", "created_at", "updated_at")
+        fields = (
+            "id", "name", "name_ur", "aliases", "description",
+            "product_count", "is_active", "created_at", "updated_at",
+        )
         read_only_fields = ("id", "product_count", "created_at", "updated_at")
 
 
@@ -64,7 +70,7 @@ class ProductSerializer(AuditableModelMixin, serializers.ModelSerializer):
     class Meta:
         model = Product
         fields = (
-            "id", "sku", "name", "description",
+            "id", "sku", "name", "name_ur", "aliases", "description",
             "category_id", "category_name", "brand_id", "brand_name",
             "base_unit", "bag_weight_kg",
             "purchase_price", "wholesale_price", "retail_price",

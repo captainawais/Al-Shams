@@ -1,0 +1,38 @@
+{
+  "sections": {
+    "overview": "Overview",
+    "catalog": "Catalog",
+    "inventory": "Inventory",
+    "trade": "Trade",
+    "parties": "Parties",
+    "finance": "Finance",
+    "administration": "Administration"
+  },
+  "items": {
+    "dashboard": "Dashboard",
+    "pos": "Point of Sale",
+    "products": "Products",
+    "categories": "Categories",
+    "brands": "Brands",
+    "units": "Units",
+    "stock": "Stock",
+    "movements": "Movements",
+    "warehouses": "Warehouses",
+    "sales": "Sales",
+    "salesReturns": "Sales Returns",
+    "purchases": "Purchases",
+    "purchaseReturns": "Purchase Returns",
+    "customers": "Customers",
+    "suppliers": "Suppliers",
+    "cashBook": "Cash Book",
+    "expenses": "Expenses",
+    "income": "Income",
+    "reports": "Reports",
+    "users": "Users",
+    "roles": "Roles & Permissions",
+    "activityLogs": "Activity & Audit",
+    "settings": "Settings"
+  },
+  "closeMenu": "Close menu",
+  "openMenu": "Open menu"
+}

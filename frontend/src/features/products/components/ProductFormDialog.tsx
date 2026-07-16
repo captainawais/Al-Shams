@@ -41,6 +41,8 @@ export function ProductFormDialog({ open, onOpenChange, mode, initial, onSubmit 
     defaultValues: {
       sku: initial?.sku ?? "",
       name: initial?.name ?? "",
+      name_ur: initial?.name_ur ?? "",
+      aliases: initial?.aliases?.join(", ") ?? "",
       category_id: initial?.category_id != null ? String(initial.category_id) : "",
       brand_id: initial?.brand_id != null ? String(initial.brand_id) : "",
       base_unit: initial?.base_unit ?? UNIT_TYPES.PIECE,
@@ -61,6 +63,10 @@ export function ProductFormDialog({ open, onOpenChange, mode, initial, onSubmit 
       await onSubmit({
         sku: values.sku.trim(),
         name: values.name.trim(),
+        name_ur: values.name_ur?.trim() ?? "",
+        aliases: values.aliases
+          ? values.aliases.split(",").map((a) => a.trim()).filter(Boolean)
+          : [],
         category_id: values.category_id ? Number(values.category_id) : null,
         brand_id: values.brand_id ? Number(values.brand_id) : null,
         base_unit: values.base_unit as UnitType,
@@ -73,7 +79,7 @@ export function ProductFormDialog({ open, onOpenChange, mode, initial, onSubmit 
       });
     } catch (error) {
       applyApiErrorsToForm(error, form.setError, [
-        "sku", "name", "category_id", "brand_id", "base_unit", "bag_weight_kg",
+        "sku", "name", "name_ur", "aliases", "category_id", "brand_id", "base_unit", "bag_weight_kg",
         "purchase_price", "wholesale_price", "retail_price", "min_stock", "description",
       ]);
     }
@@ -112,6 +118,33 @@ export function ProductFormDialog({ open, onOpenChange, mode, initial, onSubmit 
                   <FormItem>
                     <FormLabel>SKU</FormLabel>
                     <FormControl><Input placeholder="RICE-001" {...field} /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <FormField
+                control={form.control}
+                name="name_ur"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Urdu name</FormLabel>
+                    <FormControl><Input dir="rtl" placeholder="سونا باسمتی چاول" {...field} /></FormControl>
+                    <FormDescription>Shown when the UI language is Urdu.</FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="aliases"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Search aliases</FormLabel>
+                    <FormControl><Input placeholder="chawal, basmati chawal" {...field} /></FormControl>
+                    <FormDescription>Comma-separated alternate spellings so search finds this product regardless of script.</FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Minus, Plus, Trash2, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,6 +29,7 @@ export function PosCartLineRow({
   onPriceChange,
   onRemove,
 }: PosCartLineRowProps) {
+  const { t } = useTranslation("pos");
   // Only bag-tracked products with a known bag weight can also be sold loose.
   const supportsKg = line.baseUnit === UNIT_TYPES.BAG && (line.bagWeightKg ?? 0) > 0;
   const unitOptions: UnitType[] = supportsKg ? [UNIT_TYPES.BAG, UNIT_TYPES.KILOGRAM] : [line.baseUnit];
@@ -42,7 +44,7 @@ export function PosCartLineRow({
           <p className="truncate text-sm font-medium text-foreground">{line.name}</p>
           <p className="text-xs text-muted-foreground">{line.sku}</p>
         </div>
-        <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive" onClick={onRemove} aria-label={`Remove ${line.name}`}>
+        <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive" onClick={onRemove} aria-label={t("removeProduct", { name: line.name })}>
           <Trash2 className="h-4 w-4" />
         </Button>
       </div>
@@ -55,7 +57,7 @@ export function PosCartLineRow({
             size="icon"
             className="h-8 w-8 rounded-r-none"
             onClick={() => onQuantityChange(Math.max(0.001, line.quantity - 1))}
-            aria-label="Decrease quantity"
+            aria-label={t("decreaseQuantity")}
           >
             <Minus className="h-3.5 w-3.5" />
           </Button>
@@ -66,14 +68,14 @@ export function PosCartLineRow({
             value={line.quantity}
             onChange={(e) => onQuantityChange(Number(e.target.value) || 0)}
             className="h-8 w-16 rounded-none border-0 border-x border-input text-center tabular-nums focus-visible:ring-0"
-            aria-label="Quantity"
+            aria-label={t("quantity")}
           />
           <Button
             variant="ghost"
             size="icon"
             className="h-8 w-8 rounded-l-none"
             onClick={() => onQuantityChange(line.quantity + 1)}
-            aria-label="Increase quantity"
+            aria-label={t("increaseQuantity")}
           >
             <Plus className="h-3.5 w-3.5" />
           </Button>
@@ -101,7 +103,7 @@ export function PosCartLineRow({
           value={line.unitPrice}
           onChange={(e) => onPriceChange(Number(e.target.value) || 0)}
           className="h-8 w-24 tabular-nums"
-          aria-label="Unit price"
+          aria-label={t("unitPrice")}
         />
 
         <span className="ml-auto text-sm font-semibold tabular-nums text-foreground">
@@ -118,11 +120,11 @@ export function PosCartLineRow({
             <Tooltip>
               <TooltipTrigger asChild>
                 <span className="flex items-center gap-1 text-warning-foreground dark:text-warning">
-                  <TriangleAlert className="h-3.5 w-3.5" /> Exceeds stock
+                  <TriangleAlert className="h-3.5 w-3.5" /> {t("exceedsStock")}
                 </span>
               </TooltipTrigger>
               <TooltipContent>
-                Only {line.availableStock} {UNITS[line.baseUnit].short} on hand. The server will validate on checkout.
+                {t("onlyOnHand", { stock: line.availableStock, unit: UNITS[line.baseUnit].short })}
               </TooltipContent>
             </Tooltip>
           )}

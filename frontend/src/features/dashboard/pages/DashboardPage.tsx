@@ -7,6 +7,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { useTranslation } from "react-i18next";
 import {
   AlertTriangle,
   ArrowDownLeft,
@@ -41,6 +42,7 @@ import { QuickActions } from "@/features/dashboard/components/QuickActions";
 
 /** Business overview: KPI cards, sales/purchases trend, and activity panels. */
 export default function DashboardPage() {
+  const { t } = useTranslation("dashboard");
   const { user } = useAuth();
   const summary = useDashboardSummary();
   const trend = useSalesTrend();
@@ -54,21 +56,21 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={`Assalam-o-Alaikum, ${user?.full_name.split(" ")[0] ?? "there"}`}
-        description={`Here is what's happening at your store today — ${formatDate(new Date())}.`}
+        title={t("greeting", { name: user?.full_name.split(" ")[0] ?? "there" })}
+        description={t("subtitle", { date: formatDate(new Date()) })}
         actions={
           <Button>
-            <ShoppingCart className="h-4 w-4" /> New Sale
+            <ShoppingCart className="h-4 w-4" /> {t("newSale")}
           </Button>
         }
       />
 
       {/* KPI row */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Today's Sales" value={formatCurrency(s?.todaySales)} icon={ShoppingCart} accent="primary" trend={s?.trends?.sales} loading={summary.isLoading} />
-        <StatCard label="Today's Purchases" value={formatCurrency(s?.todayPurchases)} icon={Package} accent="info" trend={s?.trends?.purchases} loading={summary.isLoading} />
-        <StatCard label="Today's Profit" value={formatCurrency(s?.todayProfit)} icon={TrendingUp} accent="success" trend={s?.trends?.profit} loading={summary.isLoading} />
-        <StatCard label="Today's Expenses" value={formatCurrency(s?.todayExpenses)} icon={Wallet} accent="warning" trend={s?.trends?.expenses} loading={summary.isLoading} />
+        <StatCard label={t("todaySales")} value={formatCurrency(s?.todaySales)} icon={ShoppingCart} accent="primary" trend={s?.trends?.sales} loading={summary.isLoading} />
+        <StatCard label={t("todayPurchases")} value={formatCurrency(s?.todayPurchases)} icon={Package} accent="info" trend={s?.trends?.purchases} loading={summary.isLoading} />
+        <StatCard label={t("todayProfit")} value={formatCurrency(s?.todayProfit)} icon={TrendingUp} accent="success" trend={s?.trends?.profit} loading={summary.isLoading} />
+        <StatCard label={t("todayExpenses")} value={formatCurrency(s?.todayExpenses)} icon={Wallet} accent="warning" trend={s?.trends?.expenses} loading={summary.isLoading} />
       </div>
 
       {/* Quick actions — the handful of things done dozens of times a day. */}
@@ -76,23 +78,23 @@ export default function DashboardPage() {
 
       {/* Secondary KPI row */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Cash Sales" value={formatCurrency(s?.cashSales)} icon={Banknote} accent="success" loading={summary.isLoading} />
-        <StatCard label="Credit Sales" value={formatCurrency(s?.creditSales)} icon={CreditCard} accent="info" loading={summary.isLoading} />
-        <StatCard label="Inventory Value" value={formatCompactCurrency(s?.inventoryValue)} icon={Package} accent="primary" loading={summary.isLoading} />
-        <StatCard label="Out of Stock" value={s ? s.outOfStockCount : "—"} icon={PackageX} accent="destructive" loading={summary.isLoading} />
+        <StatCard label={t("cashSales")} value={formatCurrency(s?.cashSales)} icon={Banknote} accent="success" loading={summary.isLoading} />
+        <StatCard label={t("creditSales")} value={formatCurrency(s?.creditSales)} icon={CreditCard} accent="info" loading={summary.isLoading} />
+        <StatCard label={t("inventoryValue")} value={formatCompactCurrency(s?.inventoryValue)} icon={Package} accent="primary" loading={summary.isLoading} />
+        <StatCard label={t("outOfStock")} value={s ? s.outOfStockCount : "—"} icon={PackageX} accent="destructive" loading={summary.isLoading} />
       </div>
 
       {/* Money owed, in both directions — what the owner chases every morning. */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <StatCard
-          label="Pending Recoveries (customers owe us)"
+          label={t("pendingReceivables")}
           value={formatCurrency(s?.pendingReceivables)}
           icon={ArrowDownLeft}
           accent="warning"
           loading={summary.isLoading}
         />
         <StatCard
-          label="Pending Supplier Payments (we owe)"
+          label={t("pendingPayables")}
           value={formatCurrency(s?.pendingPayables)}
           icon={ArrowUpRight}
           accent="destructive"
@@ -105,8 +107,8 @@ export default function DashboardPage() {
         <Card className="lg:col-span-2">
           <CardHeader className="flex-row items-center justify-between">
             <div>
-              <CardTitle>Sales vs Purchases</CardTitle>
-              <p className="text-sm text-muted-foreground">Last 7 days</p>
+              <CardTitle>{t("salesVsPurchases")}</CardTitle>
+              <p className="text-sm text-muted-foreground">{t("last7Days")}</p>
             </div>
           </CardHeader>
           <CardContent>
@@ -136,7 +138,7 @@ export default function DashboardPage() {
                       fontSize: 12,
                       color: "hsl(var(--popover-foreground))",
                     }}
-                    formatter={(value: number, name) => [formatCurrency(value), name === "sales" ? "Sales" : "Purchases"]}
+                    formatter={(value: number, name) => [formatCurrency(value), name === "sales" ? t("sales") : t("purchases")]}
                   />
                   <Area type="monotone" dataKey="sales" stroke="hsl(var(--primary))" strokeWidth={2} fill="url(#salesFill)" />
                   <Area type="monotone" dataKey="purchases" stroke="hsl(var(--info))" strokeWidth={2} fill="url(#purchFill)" />
@@ -150,7 +152,7 @@ export default function DashboardPage() {
         <Card>
           <CardHeader className="flex-row items-center justify-between">
             <CardTitle className="flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 text-warning" /> Low Stock Alerts
+              <AlertTriangle className="h-4 w-4 text-warning" /> {t("lowStockAlerts")}
             </CardTitle>
             {s && <Badge variant="warning">{s.lowStockCount}</Badge>}
           </CardHeader>
@@ -158,17 +160,17 @@ export default function DashboardPage() {
             {lowStock.isLoading &&
               Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}
             {!lowStock.isLoading && lowStock.data?.length === 0 && (
-              <EmptyState title="All stocked up" description="No products are below their minimum level." className="border-0 py-8" />
+              <EmptyState title={t("allStockedUp")} description={t("allStockedUpDescription")} className="border-0 py-8" />
             )}
             {!lowStock.isLoading &&
               lowStock.data?.map((item) => (
                 <div key={item.id} className="flex items-center justify-between rounded-lg border border-border p-3">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium text-foreground">{item.name}</p>
-                    <p className="text-xs text-muted-foreground">Min: {formatNumber(item.minStock)} {item.unit}</p>
+                    <p className="text-xs text-muted-foreground">{t("min")}: {formatNumber(item.minStock)} {item.unit}</p>
                   </div>
                   <Badge variant={item.stock === 0 ? "destructive" : "warning"}>
-                    {item.stock === 0 ? "Out of stock" : `${formatNumber(item.stock)} ${item.unit}`}
+                    {item.stock === 0 ? t("outOfStock") : `${formatNumber(item.stock)} ${item.unit}`}
                   </Badge>
                 </div>
               ))}
@@ -180,7 +182,7 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader>
-            <CardTitle>Recent Sales</CardTitle>
+            <CardTitle>{t("recentSales")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
             {recentSales.isLoading &&
@@ -210,13 +212,13 @@ export default function DashboardPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Recent Purchases</CardTitle>
+            <CardTitle>{t("recentPurchases")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
             {recentPurchases.isLoading &&
               Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}
             {!recentPurchases.isLoading && recentPurchases.data?.length === 0 && (
-              <EmptyState title="No purchases yet" description="Recorded supplier bills will appear here." className="border-0 py-8" />
+              <EmptyState title={t("noPurchasesYet")} description={t("noPurchasesYetDescription")} className="border-0 py-8" />
             )}
             {!recentPurchases.isLoading &&
               recentPurchases.data?.map((purchase) => (
@@ -248,7 +250,7 @@ export default function DashboardPage() {
       {/* Top sellers span the full width so the ranking reads as one list. */}
       <Card>
         <CardHeader>
-          <CardTitle>Top Selling Products</CardTitle>
+          <CardTitle>{t("topSellingProducts")}</CardTitle>
         </CardHeader>
         <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {topProducts.isLoading &&
@@ -261,7 +263,7 @@ export default function DashboardPage() {
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium text-foreground">{product.name}</p>
-                  <p className="text-xs text-muted-foreground">{formatNumber(product.unitsSold)} units</p>
+                  <p className="text-xs text-muted-foreground">{formatNumber(product.unitsSold)} {t("unitsSold")}</p>
                 </div>
                 <p className="text-sm font-semibold text-foreground tabular-nums">{formatCompactCurrency(product.revenue)}</p>
               </div>

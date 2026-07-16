@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { CreditCard, ShoppingCart, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -52,18 +53,19 @@ export function PosCartPanel({
   onClear,
   onCheckout,
 }: PosCartPanelProps) {
+  const { t } = useTranslation("pos");
   const isEmpty = lines.length === 0;
 
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center justify-between border-b border-border px-4 py-3">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-          <ShoppingCart className="h-4 w-4" /> Current Sale
+          <ShoppingCart className="h-4 w-4" /> {t("currentSale")}
           {!isEmpty && <span className="text-muted-foreground">({totals.itemCount})</span>}
         </h2>
         {!isEmpty && (
           <Button variant="ghost" size="sm" onClick={onClear} className="text-muted-foreground hover:text-destructive">
-            <Trash2 className="h-4 w-4" /> Clear
+            <Trash2 className="h-4 w-4" /> {t("clear")}
           </Button>
         )}
       </div>
@@ -73,8 +75,8 @@ export function PosCartPanel({
         {isEmpty ? (
           <EmptyState
             icon={ShoppingCart}
-            title="Cart is empty"
-            description="Scan a barcode or tap a product to start a sale."
+            title={t("cartEmpty")}
+            description={t("cartEmptyDescription")}
             className="border-0"
           />
         ) : (
@@ -95,7 +97,7 @@ export function PosCartPanel({
       <div className="space-y-3 border-t border-border p-4">
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1">
-            <Label htmlFor="order-discount" className="text-xs text-muted-foreground">Discount (PKR)</Label>
+            <Label htmlFor="order-discount" className="text-xs text-muted-foreground">{t("discount")}</Label>
             <Input
               id="order-discount"
               type="number"
@@ -108,7 +110,7 @@ export function PosCartPanel({
             />
           </div>
           <div className="space-y-1">
-            <Label htmlFor="tax-rate" className="text-xs text-muted-foreground">Tax (%)</Label>
+            <Label htmlFor="tax-rate" className="text-xs text-muted-foreground">{t("tax")}</Label>
             <Input
               id="tax-rate"
               type="number"
@@ -126,17 +128,17 @@ export function PosCartPanel({
         <Separator />
 
         <div className="space-y-1.5">
-          <TotalRow label="Subtotal" value={formatCurrency(totals.subtotal)} />
+          <TotalRow label={t("subtotal")} value={formatCurrency(totals.subtotal)} />
           {totals.lineDiscounts > 0 && (
-            <TotalRow label="Line discounts" value={`− ${formatCurrency(totals.lineDiscounts)}`} />
+            <TotalRow label={t("lineDiscounts")} value={`− ${formatCurrency(totals.lineDiscounts)}`} />
           )}
           {totals.orderDiscount > 0 && (
-            <TotalRow label="Order discount" value={`− ${formatCurrency(totals.orderDiscount)}`} />
+            <TotalRow label={t("orderDiscount")} value={`− ${formatCurrency(totals.orderDiscount)}`} />
           )}
-          {totals.taxAmount > 0 && <TotalRow label={`Tax (${taxRate}%)`} value={formatCurrency(totals.taxAmount)} />}
+          {totals.taxAmount > 0 && <TotalRow label={t("taxWithRate", { rate: taxRate })} value={formatCurrency(totals.taxAmount)} />}
           <Separator className="my-2" />
           <div className="flex items-center justify-between">
-            <span className="text-sm font-medium text-foreground">Total</span>
+            <span className="text-sm font-medium text-foreground">{t("total")}</span>
             <span className="text-2xl font-semibold tabular-nums text-primary">
               {formatCurrency(totals.grandTotal)}
             </span>
@@ -144,11 +146,11 @@ export function PosCartPanel({
         </div>
 
         <Button size="xl" className="w-full" disabled={isEmpty} onClick={onCheckout}>
-          <CreditCard className="h-4 w-4" /> Charge {formatCurrency(totals.grandTotal)}
+          <CreditCard className="h-4 w-4" /> {t("charge", { amount: formatCurrency(totals.grandTotal) })}
         </Button>
         <p className="text-center text-[11px] text-muted-foreground">
-          Press <kbd className="rounded border border-border bg-muted px-1">F2</kbd> to charge ·{" "}
-          <kbd className="rounded border border-border bg-muted px-1">Esc</kbd> to clear
+          {t("pressKey")} <kbd className="rounded border border-border bg-muted px-1">F2</kbd> {t("toCharge")} ·{" "}
+          <kbd className="rounded border border-border bg-muted px-1">Esc</kbd> {t("toClear")}
         </p>
       </div>
     </div>

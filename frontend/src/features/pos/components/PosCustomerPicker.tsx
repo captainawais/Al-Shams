@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Check, ChevronDown, Search, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,6 +23,7 @@ interface PosCustomerPickerProps {
  * choosing a regular customer enables credit payment and their price tier.
  */
 export function PosCustomerPicker({ selected, onSelect }: PosCustomerPickerProps) {
+  const { t } = useTranslation("pos");
   const [open, setOpen] = useState(false);
   const { search, setSearch, filters } = useListControls({ pageSize: 8 });
   const { data, isLoading } = customerHooks.useList(filters);
@@ -38,7 +40,7 @@ export function PosCustomerPicker({ selected, onSelect }: PosCustomerPickerProps
         <Button variant="outline" className="h-11 w-full justify-between">
           <span className="flex min-w-0 items-center gap-2">
             <UserRound className="h-4 w-4 shrink-0 text-muted-foreground" />
-            <span className="truncate">{selected ? selected.name : "Walk-in Customer"}</span>
+            <span className="truncate">{selected ? selected.name : t("walkInCustomer")}</span>
             {selected && (
               <Badge variant="secondary" className="shrink-0">{SEGMENT_LABELS[selected.segment]}</Badge>
             )}
@@ -55,7 +57,7 @@ export function PosCustomerPicker({ selected, onSelect }: PosCustomerPickerProps
               autoFocus
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search customers…"
+              placeholder={t("searchCustomers")}
               className="h-9 pl-8"
             />
           </div>
@@ -71,15 +73,15 @@ export function PosCustomerPicker({ selected, onSelect }: PosCustomerPickerProps
             <span className="flex h-4 w-4 items-center justify-center">
               {selected === null && <Check className="h-4 w-4 text-primary" />}
             </span>
-            <span className="font-medium">Walk-in Customer</span>
-            <span className="ml-auto text-xs text-muted-foreground">Cash only</span>
+            <span className="font-medium">{t("walkInCustomer")}</span>
+            <span className="ml-auto text-xs text-muted-foreground">{t("cashOnly")}</span>
           </button>
 
           {isLoading &&
             Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="m-2 h-9" />)}
 
           {!isLoading && data?.items.length === 0 && (
-            <p className="px-3 py-6 text-center text-sm text-muted-foreground">No customers match that search.</p>
+            <p className="px-3 py-6 text-center text-sm text-muted-foreground">{t("noCustomersFound")}</p>
           )}
 
           {!isLoading &&
@@ -110,7 +112,7 @@ export function PosCustomerPicker({ selected, onSelect }: PosCustomerPickerProps
                       {formatCurrency(customer.outstanding_balance)}
                     </span>
                     {customer.status === "blocked" && (
-                      <Badge variant="destructive" className="mt-0.5">Blocked</Badge>
+                      <Badge variant="destructive" className="mt-0.5">{t("blocked")}</Badge>
                     )}
                   </span>
                 </button>

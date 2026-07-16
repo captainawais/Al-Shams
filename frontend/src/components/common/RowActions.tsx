@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { MoreHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,7 +22,8 @@ export interface RowAction {
  * Standard "…" actions menu for a table row. Centralises the trigger + menu
  * styling so every list uses identical row-action affordances.
  */
-export function RowActions({ actions, label = "Actions" }: { actions: RowAction[]; label?: string }) {
+export function RowActions({ actions, label }: { actions: RowAction[]; label?: string }) {
+  const { t } = useTranslation();
   const visible = actions.filter((a) => !a.hidden);
   if (visible.length === 0) return null;
 
@@ -33,13 +35,13 @@ export function RowActions({ actions, label = "Actions" }: { actions: RowAction[
           size="icon"
           className="h-8 w-8"
           onClick={(e) => e.stopPropagation()}
-          aria-label="Open row actions"
+          aria-label={t("openRowActions")}
         >
           <MoreHorizontal className="h-4 w-4" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-40">
-        <DropdownMenuLabel>{label}</DropdownMenuLabel>
+        <DropdownMenuLabel>{label ?? t("actions")}</DropdownMenuLabel>
         <DropdownMenuSeparator />
         {visible.map((action) => (
           <DropdownMenuItem

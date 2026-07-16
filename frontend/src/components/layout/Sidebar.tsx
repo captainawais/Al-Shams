@@ -1,4 +1,5 @@
 import { NavLink } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { Sun, X } from "lucide-react";
 import { NAVIGATION } from "@/constants/navigation";
 import { useAuth } from "@/features/auth/auth-provider";
@@ -19,6 +20,7 @@ interface SidebarProps {
  * highlights the active route, and collapses into a drawer on small screens.
  */
 export function Sidebar({ open, onClose }: SidebarProps) {
+  const { t } = useTranslation("navigation");
   const { can } = useAuth();
 
   const sections = NAVIGATION.map((section) => ({
@@ -59,7 +61,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
             size="icon"
             className="text-sidebar-foreground hover:bg-white/10 hover:text-white lg:hidden"
             onClick={onClose}
-            aria-label="Close menu"
+            aria-label={t("closeMenu")}
           >
             <X className="h-5 w-5" />
           </Button>
@@ -69,9 +71,9 @@ export function Sidebar({ open, onClose }: SidebarProps) {
         <ScrollArea className="flex-1 px-3 py-4">
           <nav className="space-y-6">
             {sections.map((section) => (
-              <div key={section.title}>
+              <div key={section.titleKey}>
                 <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-sidebar-foreground/50">
-                  {section.title}
+                  {t(`sections.${section.titleKey}`)}
                 </p>
                 <ul className="space-y-1">
                   {section.items.map((item) => (
@@ -90,7 +92,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
                         }
                       >
                         <item.icon className="h-[18px] w-[18px] shrink-0" />
-                        <span className="truncate">{item.label}</span>
+                        <span className="truncate">{t(`items.${item.labelKey}`)}</span>
                         {item.badge && (
                           <span className="ml-auto rounded-full bg-sidebar-accent px-2 py-0.5 text-[10px] font-semibold text-sidebar-accent-foreground">
                             {item.badge}

@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { Pencil, Plus, Search, Trash2 } from "lucide-react";
 import type { UseMutationResult } from "@tanstack/react-query";
 import { PageHeader } from "./PageHeader";
@@ -85,6 +86,7 @@ export function CrudPage<T extends { id: ID }, TInput>({
   onRowClick,
   extraRowActions,
 }: CrudPageProps<T, TInput>) {
+  const { t } = useTranslation();
   const [dialog, setDialog] = React.useState<{ open: boolean; mode: "create" | "edit"; entity?: T }>({
     open: false,
     mode: "create",
@@ -118,8 +120,8 @@ export function CrudPage<T extends { id: ID }, TInput>({
       <RowActions
         actions={[
           ...(extraRowActions?.(row) ?? []),
-          { label: "Edit", icon: <Pencil />, onClick: () => openEdit(row) },
-          { label: "Delete", icon: <Trash2 />, onClick: () => setDeleteTarget(row), destructive: true },
+          { label: t("edit"), icon: <Pencil />, onClick: () => openEdit(row) },
+          { label: t("delete"), icon: <Trash2 />, onClick: () => setDeleteTarget(row), destructive: true },
         ]}
       />
     ),
@@ -135,7 +137,7 @@ export function CrudPage<T extends { id: ID }, TInput>({
         actions={
           !readOnly && (
             <Button onClick={openCreate}>
-              <Plus className="h-4 w-4" /> New {entityLabel}
+              <Plus className="h-4 w-4" /> {t("new", { entity: entityLabel })}
             </Button>
           )
         }
@@ -147,7 +149,7 @@ export function CrudPage<T extends { id: ID }, TInput>({
           <Input
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder={searchPlaceholder ?? `Search ${entityLabel.toLowerCase()}…`}
+            placeholder={searchPlaceholder ?? t("searchPlaceholder", { entity: entityLabel.toLowerCase() })}
             className="pl-9"
           />
         </div>
@@ -156,7 +158,9 @@ export function CrudPage<T extends { id: ID }, TInput>({
 
       {query.isError ? (
         <Card className="p-8 text-center text-sm text-destructive">
-          {query.error instanceof Error ? query.error.message : `Failed to load ${entityLabel.toLowerCase()}s.`}
+          {query.error instanceof Error
+            ? query.error.message
+            : t("failedToLoad", { entity: `${entityLabel.toLowerCase()}s` })}
         </Card>
       ) : (
         <div className="space-y-2">
@@ -166,12 +170,12 @@ export function CrudPage<T extends { id: ID }, TInput>({
             loading={query.isLoading}
             getRowId={(row) => row.id}
             onRowClick={onRowClick}
-            emptyTitle={`No ${entityLabel.toLowerCase()}s found`}
-            emptyDescription="Try adjusting your search, or create a new record."
+            emptyTitle={t("noResultsFound", { entity: `${entityLabel.toLowerCase()}s` })}
+            emptyDescription={t("tryAdjustingSearch")}
             emptyAction={
               !readOnly && (
                 <Button onClick={openCreate} size="sm">
-                  <Plus className="h-4 w-4" /> New {entityLabel}
+                  <Plus className="h-4 w-4" /> {t("new", { entity: entityLabel })}
                 </Button>
               )
             }
@@ -200,18 +204,18 @@ export function CrudPage<T extends { id: ID }, TInput>({
       <ConfirmDialog
         open={deleteTarget !== null}
         onOpenChange={(open) => !open && setDeleteTarget(null)}
-        title={`Delete ${entityLabel.toLowerCase()}?`}
+        title={t("deleteConfirmTitle", { entity: entityLabel.toLowerCase() })}
         description={
-          <>
-            This will permanently remove{" "}
-            <span className="font-medium text-foreground">
-              {deleteTarget && getRowLabel ? getRowLabel(deleteTarget) : "this record"}
-            </span>
-            . This action cannot be undone.
-          </>
+          <Trans
+            i18nKey="deleteConfirmDescription"
+            values={{
+              name: deleteTarget && getRowLabel ? getRowLabel(deleteTarget) : t("thisRecord"),
+            }}
+            components={{ bold: <span className="font-medium text-foreground" /> }}
+          />
         }
         destructive
-        confirmLabel="Delete"
+        confirmLabel={t("delete")}
         loading={removeMutation.isPending}
         onConfirm={confirmDelete}
       />

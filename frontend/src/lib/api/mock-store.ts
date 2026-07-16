@@ -1,6 +1,7 @@
 import type { ID } from "@/types/common";
 import type { Page } from "./types";
 import { ApiError } from "./api-error";
+import { expandSearchTerm } from "@/lib/search/normalize";
 
 /** Filter/sort/paginate params accepted by a mock store's `list`. */
 export interface MockListParams {
@@ -73,11 +74,16 @@ export function createMockStore<T extends { id: ID }, TInput>(
       const page = params.page ?? 1;
       const pageSize = params.pageSize ?? 10;
       const search = String(params.search ?? "").trim().toLowerCase();
+      // Expanding through the lexicon lets "chawal" also match a row named "Rice".
+      const searchVariants = expandSearchTerm(search);
 
       let filtered = rows.filter((row) => {
         const matchesSearch =
           !search ||
-          config.searchFields.some((field) => String(row[field] ?? "").toLowerCase().includes(search));
+          config.searchFields.some((field) => {
+            const value = String(row[field] ?? "").toLowerCase();
+            return searchVariants.some((variant) => value.includes(variant));
+          });
         const matchesExtra = config.extraFilter ? config.extraFilter(row, params) : true;
         return matchesSearch && matchesExtra;
       });

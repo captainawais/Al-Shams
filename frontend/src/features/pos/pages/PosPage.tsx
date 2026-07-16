@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { useTranslation } from "react-i18next";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useDebounce } from "@/hooks/use-debounce";
@@ -26,6 +27,7 @@ import type { PaymentSplit, PosSaleResponse } from "../types";
  * `cart-math`, and every panel is its own component (Single Responsibility).
  */
 export default function PosPage() {
+  const { t } = useTranslation("pos");
   const cart = useCart();
   const [search, setSearch] = useState("");
   const [customer, setCustomer] = useState<Customer | null>(null);
@@ -89,10 +91,10 @@ export default function PosPage() {
       setCompletedSale(sale);
       cart.clear();
       setCustomer(null);
-      toast.success(`Sale ${sale.invoice_no} completed.`);
+      toast.success(t("saleCompleted", { invoiceNo: sale.invoice_no }));
     },
     onError: (error) => {
-      toast.error(error instanceof ApiError ? error.message : "Checkout failed. Please try again.");
+      toast.error(error instanceof ApiError ? error.message : t("checkoutFailed"));
     },
   });
 
@@ -122,7 +124,7 @@ export default function PosPage() {
             <PosCustomerPicker selected={customer} onSelect={setCustomer} />
           </div>
           <Badge variant={cart.priceTier === "wholesale" ? "info" : "secondary"}>
-            {cart.priceTier === "wholesale" ? "Wholesale pricing" : "Retail pricing"}
+            {cart.priceTier === "wholesale" ? t("wholesalePricing") : t("retailPricing")}
           </Badge>
         </div>
         <div className="min-h-0 flex-1">

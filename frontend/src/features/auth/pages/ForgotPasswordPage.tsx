@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Trans, useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { ArrowLeft, MailCheck, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -19,6 +20,7 @@ import { paths } from "@/app/router/paths";
  * users, so the response is deliberately identical either way.
  */
 export default function ForgotPasswordPage() {
+  const { t } = useTranslation("auth");
   const [sent, setSent] = useState(false);
 
   const form = useForm<ForgotPasswordFormValues>({
@@ -42,20 +44,23 @@ export default function ForgotPasswordPage() {
           <MailCheck className="h-6 w-6" />
         </div>
         <div className="space-y-2">
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Check your email</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">{t("checkYourEmail")}</h1>
           <p className="text-sm text-muted-foreground">
-            If an account exists for{" "}
-            <span className="font-medium text-foreground">{form.getValues("email")}</span>, we've sent a
-            link to reset your password. The link expires in 30 minutes.
+            <Trans
+              i18nKey="checkYourEmailDescription"
+              ns="auth"
+              values={{ email: form.getValues("email") }}
+              components={{ bold: <span className="font-medium text-foreground" /> }}
+            />
           </p>
         </div>
         <div className="space-y-3">
           <Button variant="outline" className="w-full" onClick={() => setSent(false)}>
-            Use a different email
+            {t("useDifferentEmail")}
           </Button>
           <Button variant="ghost" className="w-full" asChild>
             <Link to={paths.login}>
-              <ArrowLeft className="h-4 w-4" /> Back to sign in
+              <ArrowLeft className="h-4 w-4" /> {t("backToSignIn")}
             </Link>
           </Button>
         </div>
@@ -66,10 +71,8 @@ export default function ForgotPasswordPage() {
   return (
     <div className="space-y-8">
       <div className="space-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Forgot password?</h1>
-        <p className="text-sm text-muted-foreground">
-          Enter the email on your account and we'll send you a reset link.
-        </p>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">{t("forgotPasswordTitle")}</h1>
+        <p className="text-sm text-muted-foreground">{t("forgotPasswordDescription")}</p>
       </div>
 
       <Form {...form}>
@@ -79,7 +82,7 @@ export default function ForgotPasswordPage() {
             name="email"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Email address</FormLabel>
+                <FormLabel>{t("emailAddress")}</FormLabel>
                 <FormControl>
                   <Input type="email" autoComplete="email" placeholder="name@alshams.pk" {...field} />
                 </FormControl>
@@ -90,14 +93,14 @@ export default function ForgotPasswordPage() {
 
           <Button type="submit" className="w-full" size="lg" loading={form.formState.isSubmitting}>
             {!form.formState.isSubmitting && <Send className="h-4 w-4" />}
-            Send reset link
+            {t("sendResetLink")}
           </Button>
         </form>
       </Form>
 
       <Button variant="ghost" className="w-full" asChild>
         <Link to={paths.login}>
-          <ArrowLeft className="h-4 w-4" /> Back to sign in
+          <ArrowLeft className="h-4 w-4" /> {t("backToSignIn")}
         </Link>
       </Button>
     </div>

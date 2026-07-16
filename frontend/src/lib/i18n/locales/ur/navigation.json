@@ -1,0 +1,38 @@
+{
+  "sections": {
+    "overview": "جائزہ",
+    "catalog": "کیٹلاگ",
+    "inventory": "انوینٹری",
+    "trade": "خرید و فروخت",
+    "parties": "فریقین",
+    "finance": "مالیات",
+    "administration": "انتظامیہ"
+  },
+  "items": {
+    "dashboard": "ڈیش بورڈ",
+    "pos": "پوائنٹ آف سیل",
+    "products": "مصنوعات",
+    "categories": "زمرہ جات",
+    "brands": "برانڈز",
+    "units": "یونٹس",
+    "stock": "اسٹاک",
+    "movements": "نقل و حرکت",
+    "warehouses": "گودام",
+    "sales": "فروخت",
+    "salesReturns": "فروخت کی واپسی",
+    "purchases": "خریداری",
+    "purchaseReturns": "خریداری کی واپسی",
+    "customers": "گاہک",
+    "suppliers": "سپلائرز",
+    "cashBook": "کیش بک",
+    "expenses": "اخراجات",
+    "income": "آمدنی",
+    "reports": "رپورٹس",
+    "users": "صارفین",
+    "roles": "کردار اور اجازتیں",
+    "activityLogs": "سرگرمی اور آڈٹ",
+    "settings": "ترتیبات"
+  },
+  "closeMenu": "مینو بند کریں",
+  "openMenu": "مینو کھولیں"
+}

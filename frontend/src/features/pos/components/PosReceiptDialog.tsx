@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { CheckCircle2, Printer } from "lucide-react";
 import {
   Dialog,
@@ -27,6 +28,7 @@ export function PosReceiptDialog({
   sale: PosSaleResponse | null;
   onClose: () => void;
 }) {
+  const { t } = useTranslation("pos");
   if (!sale) return null;
 
   return (
@@ -38,8 +40,8 @@ export function PosReceiptDialog({
               <CheckCircle2 className="h-6 w-6" />
             </div>
             <div>
-              <DialogTitle>Sale completed</DialogTitle>
-              <DialogDescription>Invoice {sale.invoice_no}</DialogDescription>
+              <DialogTitle>{t("saleCompletedTitle")}</DialogTitle>
+              <DialogDescription>{t("invoiceNumber", { invoiceNo: sale.invoice_no })}</DialogDescription>
             </div>
           </div>
         </DialogHeader>
@@ -52,57 +54,57 @@ export function PosReceiptDialog({
           </div>
           <Separator />
           <div className="flex justify-between">
-            <span className="text-muted-foreground">Customer</span>
+            <span className="text-muted-foreground">{t("customer")}</span>
             <span className="text-foreground">{sale.customer_name}</span>
           </div>
           <div className="flex justify-between">
-            <span className="text-muted-foreground">Subtotal</span>
+            <span className="text-muted-foreground">{t("receiptSubtotal")}</span>
             <span className="tabular-nums text-foreground">{formatCurrency(sale.subtotal)}</span>
           </div>
           {sale.discount_total > 0 && (
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Discount</span>
+              <span className="text-muted-foreground">{t("receiptDiscount")}</span>
               <span className="tabular-nums text-foreground">− {formatCurrency(sale.discount_total)}</span>
             </div>
           )}
           {sale.tax_amount > 0 && (
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Tax</span>
+              <span className="text-muted-foreground">{t("receiptTax")}</span>
               <span className="tabular-nums text-foreground">{formatCurrency(sale.tax_amount)}</span>
             </div>
           )}
           <Separator />
           <div className="flex justify-between font-semibold">
-            <span className="text-foreground">Total</span>
+            <span className="text-foreground">{t("receiptTotal")}</span>
             <span className="tabular-nums text-foreground">{formatCurrency(sale.grand_total)}</span>
           </div>
           <div className="flex justify-between">
-            <span className="text-muted-foreground">Paid</span>
+            <span className="text-muted-foreground">{t("paid")}</span>
             <span className="tabular-nums text-foreground">{formatCurrency(sale.paid_amount)}</span>
           </div>
           {sale.change_due > 0 && (
             <div className="flex justify-between font-medium">
-              <span className="text-foreground">Change</span>
+              <span className="text-foreground">{t("change")}</span>
               <span className="tabular-nums text-success">{formatCurrency(sale.change_due)}</span>
             </div>
           )}
           {sale.balance_due > 0 && (
             <div className="flex justify-between font-medium">
-              <span className="text-foreground">Balance on account</span>
+              <span className="text-foreground">{t("balanceOnAccount")}</span>
               <span className="tabular-nums text-warning-foreground dark:text-warning">
                 {formatCurrency(sale.balance_due)}
               </span>
             </div>
           )}
-          <p className="pt-2 text-center text-xs text-muted-foreground">Thank you for your business!</p>
+          <p className="pt-2 text-center text-xs text-muted-foreground">{t("thankYou")}</p>
         </div>
 
         <DialogFooter className="sm:justify-between">
           <Button variant="outline" onClick={() => window.print()}>
-            <Printer className="h-4 w-4" /> Print receipt
+            <Printer className="h-4 w-4" /> {t("printReceipt")}
           </Button>
           <Button onClick={onClose} autoFocus>
-            New sale
+            {t("newSale")}
           </Button>
         </DialogFooter>
       </DialogContent>

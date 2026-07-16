@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { Bell, LogOut, Menu, Search, Settings, User as UserIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,6 +14,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ThemeToggle } from "@/components/common/ThemeToggle";
+import { LanguageToggle } from "@/components/common/LanguageToggle";
 import { useAuth } from "@/features/auth/auth-provider";
 import { useNotifications } from "@/features/activity/hooks";
 import { ROLE_LABELS } from "@/constants/roles";
@@ -25,6 +27,7 @@ interface TopbarProps {
 
 /** App header: mobile menu trigger, global search, notifications, user menu. */
 export function Topbar({ onMenuClick }: TopbarProps) {
+  const { t } = useTranslation();
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const { data: notifications } = useNotifications();
@@ -37,7 +40,7 @@ export function Topbar({ onMenuClick }: TopbarProps) {
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border bg-background/80 px-4 backdrop-blur-md md:px-6">
-      <Button variant="ghost" size="icon" className="lg:hidden" onClick={onMenuClick} aria-label="Open menu">
+      <Button variant="ghost" size="icon" className="lg:hidden" onClick={onMenuClick} aria-label={t("openMenu")}>
         <Menu className="h-5 w-5" />
       </Button>
 
@@ -46,12 +49,13 @@ export function Topbar({ onMenuClick }: TopbarProps) {
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           type="search"
-          placeholder="Search products, customers, invoices…"
+          placeholder={t("globalSearchPlaceholder")}
           className="h-9 border-transparent bg-muted pl-9 focus-visible:bg-background"
         />
       </div>
 
       <div className="ml-auto flex items-center gap-1">
+        <LanguageToggle />
         <ThemeToggle />
 
         {/* Badge reflects real unread count so the dot is never misleading. */}
@@ -59,7 +63,7 @@ export function Topbar({ onMenuClick }: TopbarProps) {
           variant="ghost"
           size="icon"
           className="relative"
-          aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : "Notifications"}
+          aria-label={unreadCount > 0 ? t("notificationsUnread", { count: unreadCount }) : t("notifications")}
           onClick={() => navigate(paths.notifications)}
         >
           <Bell className="h-5 w-5" />
@@ -92,14 +96,14 @@ export function Topbar({ onMenuClick }: TopbarProps) {
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => navigate(paths.settings)}>
-              <UserIcon /> Profile
+              <UserIcon /> {t("profile")}
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => navigate(paths.settings)}>
-              <Settings /> Settings
+              <Settings /> {t("settings")}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={handleLogout} className="text-destructive focus:text-destructive">
-              <LogOut /> Sign out
+              <LogOut /> {t("signOut")}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

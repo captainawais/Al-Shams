@@ -1,3 +1,7 @@
+/* Urdu Nastaliq webfont — degrades to the OS-installed Jameel Noori Nastaleeq
+   or a generic Arabic-script sans when offline (e.g. the Electron build). */
+@import url("https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400..700&display=swap");
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -125,6 +129,26 @@
   /* Numeric alignment in tables/ledgers — tabular figures keep columns tidy. */
   .tabular-nums {
     font-variant-numeric: tabular-nums;
+  }
+
+  /* Urdu typography, applied to <html> only while the Urdu language is active
+     (see LanguageProvider) so an English session never loads the extra font. */
+  .font-urdu,
+  .font-urdu input,
+  .font-urdu textarea,
+  .font-urdu select {
+    font-family: "Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", "Noto Sans Arabic", ui-sans-serif,
+      system-ui, sans-serif;
+  }
+
+  /* Money, quantities, SKUs, and dates must read left-to-right even inside an
+     RTL document — free English/Urdu mixing means a PKR figure or barcode
+     can appear mid-sentence in Urdu text and must never visually reverse. */
+  [dir="rtl"] .tabular-nums,
+  [dir="rtl"] code,
+  [dir="rtl"] kbd {
+    direction: ltr;
+    unicode-bidi: isolate;
   }
 }
 

@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { useTranslation } from "react-i18next";
 import { Package, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -32,6 +33,7 @@ export function PosProductGrid({
   onSelect,
   priceTier,
 }: PosProductGridProps) {
+  const { t } = useTranslation("pos");
   const inputRef = useRef<HTMLInputElement>(null);
 
   // A barcode scanner types the code then sends Enter — select the top match.
@@ -53,7 +55,7 @@ export function PosProductGrid({
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="Scan barcode or search product…  (Enter adds top match)"
+          placeholder={t("searchPlaceholder")}
           className="h-11 pl-9"
         />
       </div>
@@ -70,8 +72,8 @@ export function PosProductGrid({
         {!loading && products.length === 0 && (
           <EmptyState
             icon={Package}
-            title="No products found"
-            description="Try a different search term, or check the product catalog."
+            title={t("noProductsFound")}
+            description={t("noProductsFoundDescription")}
           />
         )}
 
@@ -102,7 +104,7 @@ export function PosProductGrid({
                     </span>
                     <Badge variant={outOfStock ? "destructive" : product.status === "low_stock" ? "warning" : "secondary"}>
                       {outOfStock
-                        ? "Out"
+                        ? t("out")
                         : `${formatNumber(product.stock)} ${UNITS[product.base_unit]?.short ?? ""}`}
                     </Badge>
                   </div>

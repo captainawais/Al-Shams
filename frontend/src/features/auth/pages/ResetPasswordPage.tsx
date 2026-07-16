@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, CheckCircle2, Eye, EyeOff, KeyRound, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -20,6 +21,7 @@ import { paths } from "@/app/router/paths";
  * problem instead of letting the user type a password for nothing.
  */
 export default function ResetPasswordPage() {
+  const { t } = useTranslation("auth");
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
@@ -33,7 +35,7 @@ export default function ResetPasswordPage() {
   const onSubmit = async (values: ResetPasswordFormValues) => {
     try {
       await authService.resetPassword({ token: values.token, password: values.password });
-      toast.success("Password updated. Please sign in with your new password.");
+      toast.success(t("passwordUpdated"));
       navigate(paths.login, { replace: true });
     } catch (error) {
       applyApiErrorsToForm(error, form.setError, ["token", "password", "confirmPassword"]);
@@ -47,19 +49,16 @@ export default function ResetPasswordPage() {
           <TriangleAlert className="h-6 w-6" />
         </div>
         <div className="space-y-2">
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Invalid reset link</h1>
-          <p className="text-sm text-muted-foreground">
-            This link is missing its reset token, or it has already been used. Request a new one to
-            continue.
-          </p>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">{t("invalidResetLink")}</h1>
+          <p className="text-sm text-muted-foreground">{t("invalidResetLinkDescription")}</p>
         </div>
         <div className="space-y-3">
           <Button className="w-full" asChild>
-            <Link to={paths.forgotPassword}>Request a new link</Link>
+            <Link to={paths.forgotPassword}>{t("requestNewLink")}</Link>
           </Button>
           <Button variant="ghost" className="w-full" asChild>
             <Link to={paths.login}>
-              <ArrowLeft className="h-4 w-4" /> Back to sign in
+              <ArrowLeft className="h-4 w-4" /> {t("backToSignIn")}
             </Link>
           </Button>
         </div>
@@ -73,10 +72,8 @@ export default function ResetPasswordPage() {
         <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
           <KeyRound className="h-5 w-5" />
         </div>
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Set a new password</h1>
-        <p className="text-sm text-muted-foreground">
-          Choose a strong password you don't use anywhere else.
-        </p>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">{t("setNewPassword")}</h1>
+        <p className="text-sm text-muted-foreground">{t("setNewPasswordDescription")}</p>
       </div>
 
       <Form {...form}>
@@ -86,7 +83,7 @@ export default function ResetPasswordPage() {
             name="password"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>New password</FormLabel>
+                <FormLabel>{t("newPassword")}</FormLabel>
                 <FormControl>
                   <div className="relative">
                     <Input
@@ -100,13 +97,13 @@ export default function ResetPasswordPage() {
                       type="button"
                       onClick={() => setShowPassword((v) => !v)}
                       className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
-                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      aria-label={showPassword ? t("hidePassword") : t("showPassword")}
                     >
                       {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
                   </div>
                 </FormControl>
-                <FormDescription>At least 8 characters, including a letter and a number.</FormDescription>
+                <FormDescription>{t("passwordHint")}</FormDescription>
                 <FormMessage />
               </FormItem>
             )}
@@ -117,7 +114,7 @@ export default function ResetPasswordPage() {
             name="confirmPassword"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Confirm new password</FormLabel>
+                <FormLabel>{t("confirmNewPassword")}</FormLabel>
                 <FormControl>
                   <Input type="password" autoComplete="new-password" placeholder="••••••••" {...field} />
                 </FormControl>
@@ -128,14 +125,14 @@ export default function ResetPasswordPage() {
 
           <Button type="submit" className="w-full" size="lg" loading={form.formState.isSubmitting}>
             {!form.formState.isSubmitting && <CheckCircle2 className="h-4 w-4" />}
-            Update password
+            {t("updatePassword")}
           </Button>
         </form>
       </Form>
 
       <Button variant="ghost" className="w-full" asChild>
         <Link to={paths.login}>
-          <ArrowLeft className="h-4 w-4" /> Back to sign in
+          <ArrowLeft className="h-4 w-4" /> {t("backToSignIn")}
         </Link>
       </Button>
     </div>

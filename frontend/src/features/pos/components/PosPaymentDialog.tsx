@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Banknote, CreditCard, Landmark, Plus, Trash2, TriangleAlert, UserRound } from "lucide-react";
 import {
   Dialog,
@@ -22,11 +23,11 @@ import type { Customer } from "@/features/customers/types";
 /** Common Pakistani note denominations for fast cash tendering. */
 const QUICK_CASH = [100, 500, 1000, 5000];
 
-const METHOD_META: Record<PaymentMethod, { label: string; icon: typeof Banknote }> = {
-  cash: { label: "Cash", icon: Banknote },
-  card: { label: "Card", icon: CreditCard },
-  bank_transfer: { label: "Bank Transfer", icon: Landmark },
-  credit: { label: "Credit (on account)", icon: UserRound },
+const METHOD_META: Record<PaymentMethod, { labelKey: string; icon: typeof Banknote }> = {
+  cash: { labelKey: "methodCash", icon: Banknote },
+  card: { labelKey: "methodCard", icon: CreditCard },
+  bank_transfer: { labelKey: "methodBankTransfer", icon: Landmark },
+  credit: { labelKey: "methodCredit", icon: UserRound },
 };
 
 interface PosPaymentDialogProps {
@@ -60,6 +61,7 @@ export function PosPaymentDialog({
   submitting,
   onConfirm,
 }: PosPaymentDialogProps) {
+  const { t } = useTranslation("pos");
   const canUseCredit = customer !== null && customer.customer_type === "regular";
 
   const [splits, setSplits] = useState<DraftSplit[]>([
@@ -114,9 +116,9 @@ export function PosPaymentDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Take payment</DialogTitle>
+          <DialogTitle>{t("takePayment")}</DialogTitle>
           <DialogDescription>
-            {customer ? `Billing ${customer.name}` : "Walk-in sale"} · Total due{" "}
+            {customer ? t("billingCustomer", { name: customer.name }) : t("walkInSale")} · {t("totalDueLabel")}{" "}
             <span className="font-medium text-foreground">{formatCurrency(grandTotal)}</span>
           </DialogDescription>
         </DialogHeader>
@@ -124,10 +126,10 @@ export function PosPaymentDialog({
         <div className="space-y-4">
           {/* Quick cash */}
           <div className="space-y-2">
-            <Label className="text-xs text-muted-foreground">Quick cash</Label>
+            <Label className="text-xs text-muted-foreground">{t("quickCash")}</Label>
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" size="sm" onClick={() => applyQuickCash(grandTotal)}>
-                Exact {formatCurrency(grandTotal)}
+                {t("exactAmount", { amount: formatCurrency(grandTotal) })}
               </Button>
               {QUICK_CASH.filter((n) => n >= grandTotal).slice(0, 3).map((note) => (
                 <Button key={note} variant="outline" size="sm" onClick={() => applyQuickCash(note)}>
@@ -158,8 +160,8 @@ export function PosPaymentDialog({
                       <SelectContent>
                         {(Object.keys(METHOD_META) as PaymentMethod[]).map((m) => (
                           <SelectItem key={m} value={m} disabled={m === "credit" && !canUseCredit}>
-                            {METHOD_META[m].label}
-                            {m === "credit" && !canUseCredit && " — select a customer"}
+                            {t(METHOD_META[m].labelKey)}
+                            {m === "credit" && !canUseCredit && ` ${t("selectCustomerHint")}`}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -171,7 +173,7 @@ export function PosPaymentDialog({
                       value={split.amount}
                       onChange={(e) => update(split.id, { amount: e.target.value })}
                       className="h-9 w-32 tabular-nums"
-                      aria-label="Amount"
+                      aria-label={t("amount")}
                     />
                     {splits.length > 1 && (
                       <Button
@@ -179,7 +181,7 @@ export function PosPaymentDialog({
                         size="icon"
                         className="h-9 w-9 shrink-0 text-muted-foreground hover:text-destructive"
                         onClick={() => removeSplit(split.id)}
-                        aria-label="Remove payment"
+                        aria-label={t("removePayment")}
                       >
                         <Trash2 className="h-4 w-4" />
                       </Button>
@@ -189,7 +191,7 @@ export function PosPaymentDialog({
                     <Input
                       value={split.reference}
                       onChange={(e) => update(split.id, { reference: e.target.value })}
-                      placeholder="Transaction / cheque reference"
+                      placeholder={t("transactionReference")}
                       className="h-9"
                     />
                   )}
@@ -198,7 +200,7 @@ export function PosPaymentDialog({
             })}
 
             <Button variant="outline" size="sm" onClick={addSplit} className="w-full">
-              <Plus className="h-4 w-4" /> Add another payment
+              <Plus className="h-4 w-4" /> {t("addAnotherPayment")}
             </Button>
           </div>
 
@@ -207,16 +209,16 @@ export function PosPaymentDialog({
           {/* Summary */}
           <div className="space-y-1.5 text-sm">
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Total due</span>
+              <span className="text-muted-foreground">{t("totalDueLabel")}</span>
               <span className="tabular-nums text-foreground">{formatCurrency(grandTotal)}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Tendered</span>
+              <span className="text-muted-foreground">{t("tendered")}</span>
               <span className="tabular-nums text-foreground">{formatCurrency(paid)}</span>
             </div>
             {creditAmount > 0 && (
               <div className="flex justify-between">
-                <span className="text-muted-foreground">On account (credit)</span>
+                <span className="text-muted-foreground">{t("onAccountCredit")}</span>
                 <span className="tabular-nums text-warning-foreground dark:text-warning">
                   {formatCurrency(creditAmount)}
                 </span>
@@ -224,13 +226,13 @@ export function PosPaymentDialog({
             )}
             {changeDue > 0 && (
               <div className="flex justify-between font-medium">
-                <span className="text-foreground">Change due</span>
+                <span className="text-foreground">{t("changeDueLabel")}</span>
                 <span className="tabular-nums text-success">{formatCurrency(changeDue)}</span>
               </div>
             )}
             {isUnderpaid && (
               <div className="flex justify-between font-medium">
-                <span className="text-destructive">Short by</span>
+                <span className="text-destructive">{t("shortBy")}</span>
                 <span className="tabular-nums text-destructive">{formatCurrency(remaining)}</span>
               </div>
             )}
@@ -238,9 +240,9 @@ export function PosPaymentDialog({
 
           {isUnderpaid && (
             <p className="rounded-lg bg-muted p-3 text-xs text-muted-foreground">
-              The tendered amount is less than the total. Add another payment, or put the balance on{" "}
-              <span className="font-medium text-foreground">Credit</span>
-              {!canUseCredit && " (select a regular customer first)"}.
+              {t("underpaidHint")}{" "}
+              <span className="font-medium text-foreground">{t("creditWord")}</span>
+              {!canUseCredit && ` ${t("selectRegularCustomerFirst")}`}.
             </p>
           )}
 
@@ -248,10 +250,10 @@ export function PosPaymentDialog({
             <div className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-xs">
               <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning-foreground dark:text-warning" />
               <p className="text-foreground">
-                This puts {customer.name} at{" "}
-                <span className="font-medium">{formatCurrency(newBalance)}</span>, over their{" "}
-                {formatCurrency(customer.credit_limit)} limit.{" "}
-                <Badge variant="warning" className="ml-1">Needs approval</Badge>
+                {t("exceedsLimitWarning", { name: customer.name })}{" "}
+                <span className="font-medium">{formatCurrency(newBalance)}</span>, {t("overTheirLimit")}{" "}
+                {formatCurrency(customer.credit_limit)} {t("limitSuffix")}{" "}
+                <Badge variant="warning" className="ml-1">{t("needsApproval")}</Badge>
               </p>
             </div>
           )}
@@ -259,10 +261,10 @@ export function PosPaymentDialog({
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={submitting}>
-            Cancel
+            {t("cancel", { ns: "common" })}
           </Button>
           <Button onClick={handleConfirm} disabled={!canConfirm} loading={submitting}>
-            Complete sale
+            {t("completeSale")}
           </Button>
         </DialogFooter>
       </DialogContent>

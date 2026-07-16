@@ -18,6 +18,9 @@ import type { CrudFormProps } from "@/components/common/CrudPage";
 
 const schema = z.object({
   name: z.string().min(1, "Name is required").max(120, "Name is too long"),
+  name_ur: z.string().max(120, "Urdu name is too long").optional(),
+  /** Comma-separated alternate spellings (Roman Urdu, Urdu) — split into an array on submit. */
+  aliases: z.string().max(300, "Aliases text is too long").optional(),
   description: z.string().max(500, "Description is too long").optional(),
 });
 
@@ -25,10 +28,14 @@ type FormValues = z.infer<typeof schema>;
 
 interface Entity {
   name: string;
+  name_ur: string;
+  aliases: string[];
   description: string | null;
 }
 interface EntityInput {
   name: string;
+  name_ur?: string;
+  aliases?: string[];
   description?: string | null;
 }
 
@@ -47,14 +54,24 @@ export function NameDescriptionFormDialog<T extends Entity, TInput extends Entit
 }: CrudFormProps<T, TInput> & { entityLabel: string }) {
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { name: initial?.name ?? "", description: initial?.description ?? "" },
+    defaultValues: {
+      name: initial?.name ?? "",
+      name_ur: initial?.name_ur ?? "",
+      aliases: initial?.aliases?.join(", ") ?? "",
+      description: initial?.description ?? "",
+    },
   });
 
   const submit = async (values: FormValues) => {
     try {
-      await onSubmit({ name: values.name, description: values.description ?? "" } as TInput);
+      await onSubmit({
+        name: values.name,
+        name_ur: values.name_ur?.trim() ?? "",
+        aliases: values.aliases ? values.aliases.split(",").map((a) => a.trim()).filter(Boolean) : [],
+        description: values.description ?? "",
+      } as TInput);
     } catch (error) {
-      applyApiErrorsToForm(error, form.setError, ["name", "description"]);
+      applyApiErrorsToForm(error, form.setError, ["name", "name_ur", "aliases", "description"]);
     }
   };
 
@@ -82,6 +99,32 @@ export function NameDescriptionFormDialog<T extends Entity, TInput extends Entit
                   <FormLabel>Name</FormLabel>
                   <FormControl>
                     <Input placeholder={`e.g. ${entityLabel === "Brand" ? "National" : "Rice"}`} {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="name_ur"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Urdu name</FormLabel>
+                  <FormControl>
+                    <Input dir="rtl" placeholder="e.g. چاول" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="aliases"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Search aliases</FormLabel>
+                  <FormControl>
+                    <Input placeholder="chawal, chaval" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
