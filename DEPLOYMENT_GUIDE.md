@@ -40,32 +40,59 @@ contains:
    inside the installed backend folder, and `pip install`s
    `requirements/prod.txt` into it. This is the one step that needs internet
    access, and the one step that takes noticeable time (a few minutes).
-2. **`isDatabaseProvisioned()`** — checks `backend/.env` for a `DATABASE_URL`
-   pointing at PostgreSQL with `USE_SQLITE=False`. If it's not there yet
-   (fresh install), a small native window (`desktop/bootstrap/bootstrap.html`)
-   asks for the PostgreSQL administrator's username and password.
-3. Those credentials are passed to `python manage.py bootstrap_db
-   --pg-admin-user ... --pg-admin-password ... --json` (see
-   `apps/core/management/commands/bootstrap_db.py`), which:
-   - Connects to the `postgres` maintenance database directly via `psycopg`
-     (never touches `pg_hba.conf` or any server-level auth setting).
-   - Creates an `alshams_app` role with a freshly generated password, and an
-     `alshams` database owned by it, if they don't already exist.
-   - Writes the resulting `DATABASE_URL` (plus `USE_SQLITE=False` and a
-     generated `DJANGO_SECRET_KEY` if one isn't already set) into
-     `backend/.env`.
-4. `python manage.py migrate` runs against that freshly provisioned database.
-5. The Django backend starts (`python manage.py runserver 127.0.0.1:8000`,
-   under `DJANGO_SETTINGS_MODULE=config.settings.desktop`) and Electron polls
+2. **`isDatabaseProvisioned()`** — checks `backend/.env` for either a
+   configured SQLite path or a PostgreSQL `DATABASE_URL`. If neither exists
+   yet (fresh install), a small native window
+   (`desktop/bootstrap/bootstrap.html`) shows a two-option chooser:
+
+   - **Use SQLite (Recommended)** → `chooseSqliteMode()` in `main.js`
+     computes a path inside `app.getPath("userData")`
+     (`.../Smart POS Software/database/smartpos.sqlite3`), writes
+     `USE_SQLITE=True` + `SQLITE_DB_PATH=<path>` (+ a generated
+     `DJANGO_SECRET_KEY` if one isn't set yet) to `backend/.env`, and runs
+     `migrate`. No PostgreSQL, no admin credentials, nothing to type.
+   - **Use PostgreSQL (Advanced)** → reveals a credentials form; submitting
+     it calls `python manage.py bootstrap_db --pg-admin-user ...
+     --pg-admin-password ... --json` (see
+     `apps/core/management/commands/bootstrap_db.py`), which connects to the
+     `postgres` maintenance database directly via `psycopg` (never touches
+     `pg_hba.conf` or any server-level auth setting), creates an
+     `alshams_app` role with a freshly generated password and an `alshams`
+     database owned by it if they don't already exist, and writes the
+     resulting `DATABASE_URL` to `backend/.env`. The administrator password
+     is used once and never stored — only the generated application-role
+     password is saved.
+
+3. `python manage.py migrate` runs against whichever database was just
+   configured.
+4. The Django backend starts (`python manage.py runserver 127.0.0.1:8000`,
+   under `DJANGO_SETTINGS_MODULE=config.settings.desktop`, which accepts
+   either database engine — see that module) and Electron polls
    `GET /health/` until it responds `200`.
-6. The main window loads `frontend/dist/index.html`. Because the database is
+5. The main window loads `frontend/dist/index.html`. Because the database is
    empty, the frontend's `SetupGate` immediately shows the **First-Run Setup
    Wizard** — this is the React app talking to the now-live API, not a
    separate native screen.
 
-Every subsequent launch skips steps 1–3 (the venv and `.env` already exist)
-and goes straight to migrate → start Django → load the UI — normally a few
-seconds.
+Every subsequent launch skips straight to step 3 (migrate is idempotent, so
+running it again on an already-migrated database is a safe no-op) — steps 1
+and 2 only ever run once, whether the customer reinstalls the app or not,
+because `backend/.venv` and `backend/.env` are recreated fresh in the install
+directory but the SQLite data file itself lives in `userData`, untouched by
+install/uninstall.
+
+### A startup race condition found and fixed during acceptance testing
+
+Closing the bootstrap window after successful setup (`bootstrapWindow.close()`
+in `boot()`) used to race against Electron's default "quit when the last
+window closes" behavior: `window-all-closed` would fire the instant the
+bootstrap window closed — since it was the *only* window open at that
+moment — and quit the entire app before `createMainWindow()` ever ran. This
+was invisible until SQLite mode made a successful first-run setup reachable
+without a live PostgreSQL server. Fixed with an explicit
+`isTransitioningToMainWindow` flag, set only around that specific
+close-then-reopen transition; the customer closing the setup window
+themselves to cancel still quits immediately, as expected.
 
 ### Why `config.settings.desktop` exists
 

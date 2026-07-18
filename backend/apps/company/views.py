@@ -123,19 +123,23 @@ def _to_iso(timestamp: float) -> str:
     return datetime.fromtimestamp(timestamp, tz=UTC).isoformat()
 
 
+def _list_backup_files() -> list[Path]:
+    """Every backup file on disk (SQLite `.sqlite3` copies or PostgreSQL `.dump` archives)."""
+    if not BACKUP_DIR.exists():
+        return []
+    files = list(BACKUP_DIR.glob("*.dump")) + list(BACKUP_DIR.glob("*.sqlite3"))
+    return sorted(files, key=lambda p: p.stat().st_mtime, reverse=True)
+
+
 class BackupView(viewsets.ViewSet):
-    """/settings/backups/ — list, trigger, download, and restore PostgreSQL backups."""
+    """/settings/backups/ — list, trigger, download, and restore database backups."""
 
     permission_classes = [HasPermission]
     required_permission = Permission.SETTINGS_MANAGE
 
     def list(self, request):
         """List every backup file on disk, newest first."""
-        if not BACKUP_DIR.exists():
-            return Response([])
-
-        files = sorted(BACKUP_DIR.glob("*.dump"), key=lambda p: p.stat().st_mtime, reverse=True)
-        return Response([_backup_record(f) for f in files])
+        return Response([_backup_record(f) for f in _list_backup_files()])
 
     def create(self, request):
         """Trigger a new backup via `manage.py backup_db`."""
@@ -144,7 +148,7 @@ class BackupView(viewsets.ViewSet):
         except Exception as exc:  # Surfaced to the admin UI verbatim.
             return Response({"detail": str(exc)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
-        files = sorted(BACKUP_DIR.glob("*.dump"), key=lambda p: p.stat().st_mtime, reverse=True)
+        files = _list_backup_files()
         if not files:
             return Response(
                 {"detail": "Backup command reported success but no file was found."},

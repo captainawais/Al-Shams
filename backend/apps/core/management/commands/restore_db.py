@@ -1,10 +1,14 @@
 """
-Restore the configured PostgreSQL database from a `pg_dump -Fc` archive
-produced by `backup_db`.
+Restore the configured database (SQLite or PostgreSQL) from a `backup_db`
+archive.
 
-Uses `pg_restore --clean --if-exists` so restoring onto an already-populated
-database drops conflicting objects first rather than erroring out partway
-through.
+- **SQLite**: the "archive" is a plain file copy of the `.sqlite3` file — this
+  overwrites the live database file directly, so the Django process using it
+  should be stopped/restarted around this (Electron's Settings → Restore flow
+  does this by restarting the backend after the command completes).
+- **PostgreSQL**: `pg_restore --clean --if-exists`, so restoring onto an
+  already-populated database drops conflicting objects first rather than
+  erroring out partway through.
 """
 
 from __future__ import annotations
@@ -36,10 +40,10 @@ def _find_pg_restore() -> str:
 
 
 class Command(BaseCommand):
-    help = "Restore the application's PostgreSQL database from a backup_db archive."
+    help = "Restore the application's database (SQLite or PostgreSQL) from a backup_db archive."
 
     def add_arguments(self, parser):
-        parser.add_argument("backup_file", help="Path to a .dump file produced by backup_db")
+        parser.add_argument("backup_file", help="Path to a backup file produced by backup_db")
         parser.add_argument(
             "--yes", action="store_true", help="Skip the confirmation prompt (for non-interactive use)"
         )
@@ -50,8 +54,6 @@ class Command(BaseCommand):
             raise CommandError(f"Backup file not found: {backup_path}")
 
         db = settings.DATABASES["default"]
-        if "postgresql" not in db["ENGINE"] and "psycopg" not in db["ENGINE"]:
-            raise CommandError("restore_db only supports PostgreSQL.")
 
         if not options["yes"]:
             confirm = input(
@@ -61,6 +63,19 @@ class Command(BaseCommand):
                 self.stdout.write("Aborted.")
                 return
 
+        if "sqlite" in db["ENGINE"]:
+            self._restore_sqlite(db, backup_path)
+        else:
+            self._restore_postgres(db, backup_path)
+
+    def _restore_sqlite(self, db: dict, backup_path: Path) -> None:
+        from django.db import connections
+
+        connections["default"].close()
+        shutil.copyfile(backup_path, db["NAME"])
+        self.stdout.write(self.style.SUCCESS(f"Database restored from {backup_path}"))
+
+    def _restore_postgres(self, db: dict, backup_path: Path) -> None:
         pg_restore = _find_pg_restore()
         env = {"PGPASSWORD": db["PASSWORD"]} if db["PASSWORD"] else {}
 

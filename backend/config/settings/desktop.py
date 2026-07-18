@@ -2,10 +2,21 @@
 Desktop settings — used when the Django backend is spawned locally by the
 Electron shell on the customer's own computer.
 
-This is production-like (`DEBUG=False`, PostgreSQL only, no Django admin
-conveniences) but deliberately skips `prod.py`'s TLS/HSTS assumptions: the
-server only ever binds to 127.0.0.1 and is never reached through a reverse
-proxy, so there is no upstream terminating TLS in front of it.
+This is production-like (`DEBUG=False`, no Django admin conveniences) but
+deliberately skips `prod.py`'s TLS/HSTS assumptions: the server only ever
+binds to 127.0.0.1 and is never reached through a reverse proxy, so there is
+no upstream terminating TLS in front of it.
+
+Supports two database engines, chosen once during first launch (see
+`desktop/main.js`'s database-mode chooser) and recorded in `backend/.env`:
+
+- **SQLite (default/recommended)** — `USE_SQLITE=True` +
+  `SQLITE_DB_PATH=<absolute path>`. The path lives in Electron's
+  `app.getPath("userData")`, never inside the (possibly read-only, possibly
+  per-machine) install directory. No PostgreSQL installation required.
+- **PostgreSQL (advanced)** — `USE_SQLITE=False` + `DATABASE_URL` pointing at
+  the role/database `bootstrap_db` provisioned. See that command for how the
+  administrator password is used exactly once and never stored.
 """
 
 from .base import *
@@ -30,10 +41,20 @@ LOGGING["handlers"]["file"] = {
 (BASE_DIR / "logs").mkdir(exist_ok=True)
 LOGGING["root"]["handlers"].append("file")
 
-if "postgresql" not in DATABASES["default"]["ENGINE"] and "psycopg" not in DATABASES["default"]["ENGINE"]:
+if env.bool("USE_SQLITE", default=False):
+    sqlite_path = env("SQLITE_DB_PATH", default=str(BASE_DIR / "db.sqlite3"))
+    Path(sqlite_path).parent.mkdir(parents=True, exist_ok=True)
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": sqlite_path,
+        }
+    }
+elif "postgresql" not in DATABASES["default"]["ENGINE"] and "psycopg" not in DATABASES["default"]["ENGINE"]:
     raise RuntimeError(
-        "The desktop app requires PostgreSQL. Run the database setup step again — "
-        "see INSTALLATION.md."
+        "The desktop app's database is misconfigured — neither SQLite nor "
+        "PostgreSQL is set up. Run the database setup step again — see "
+        "INSTALLATION.md."
     )
 
 # The renderer loads the built UI from a file:// origin (Chromium reports this

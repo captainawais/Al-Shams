@@ -8,8 +8,11 @@ Every business's own name, logo, and contact details are configured once
 during first-run setup and shown everywhere — the software product's own
 identity only ever appears in **Settings → About**.
 
-> **Status: Version 1.0.1 — Production Release.** Frontend, backend, database,
-> desktop application, and documentation are complete. See
+> **Status: Version 1.0.2 — Commercial Production Ready.** Frontend, backend,
+> database, desktop application, and documentation are complete. The desktop
+> app now defaults to a zero-configuration **SQLite** database (no
+> installation, no setup, works out of the box) with **PostgreSQL** available
+> as an advanced opt-in mode for larger, multi-computer setups. See
 > [CHANGELOG.md](CHANGELOG.md) for what shipped in this release,
 > [FINAL_ACCEPTANCE_REPORT.md](FINAL_ACCEPTANCE_REPORT.md) for the acceptance
 > test record, and [PROJECT_HANDOVER.md](PROJECT_HANDOVER.md) for the full
@@ -70,7 +73,7 @@ can run entirely offline on a customer's own computer.
 | Layer | Choice |
 | --- | --- |
 | Frontend | React 19, TypeScript, Vite 6, React Router 7, TanStack Query 5, Tailwind 3, Radix UI, React Hook Form + Zod, Recharts, i18next |
-| Backend | Python, Django 5, Django REST Framework, PostgreSQL, SimpleJWT |
+| Backend | Python, Django 5, Django REST Framework, SQLite (default) or PostgreSQL (advanced), SimpleJWT |
 | Desktop | Electron 33, electron-builder (Windows NSIS installer) |
 
 ## Quick start — running from source

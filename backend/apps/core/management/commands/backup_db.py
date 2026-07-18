@@ -1,11 +1,15 @@
 """
-Back up the configured PostgreSQL database to a single compressed archive
-file using `pg_dump -Fc` (the custom format, which `restore_db` and
-`pg_restore` can both read back).
+Back up the configured database to `backend/backups/`.
 
-Never touches the database directly — this only shells out to the official
-PostgreSQL client tools, so it works identically whether the backend is
-running via `manage.py runserver` or the packaged desktop app.
+- **SQLite** (the default/recommended desktop mode): a straight file copy of
+  the `.sqlite3` file. SQLite has no separate server process, so there is
+  nothing to "dump" — the file on disk *is* the database, and a consistent
+  snapshot of it is a valid backup as long as nothing is writing to it at the
+  moment of copy (true here: the customer triggers this manually from
+  Settings, not while a checkout is mid-transaction).
+- **PostgreSQL** (advanced mode): `pg_dump -Fc`, which `restore_db` and
+  `pg_restore` can both read back. Shells out to the official PostgreSQL
+  client tools rather than touching the database directly.
 """
 
 from __future__ import annotations
@@ -41,7 +45,7 @@ def _find_pg_dump() -> str:
 
 
 class Command(BaseCommand):
-    help = "Back up the application's PostgreSQL database to backend/backups/."
+    help = "Back up the application's database (SQLite or PostgreSQL) to backend/backups/."
 
     def add_arguments(self, parser):
         parser.add_argument(
@@ -50,19 +54,21 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         db = settings.DATABASES["default"]
-        if "postgresql" not in db["ENGINE"] and "psycopg" not in db["ENGINE"]:
-            raise CommandError(
-                "backup_db only supports PostgreSQL. The current database is SQLite — "
-                "there is nothing to back up with pg_dump."
-            )
-
         output_dir = Path(options["output_dir"])
         output_dir.mkdir(parents=True, exist_ok=True)
-
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        db_name = db["NAME"]
-        output_file = output_dir / f"{db_name}_{timestamp}.dump"
 
+        if "sqlite" in db["ENGINE"]:
+            output_file = output_dir / f"db_{timestamp}.sqlite3"
+            shutil.copyfile(db["NAME"], output_file)
+        else:
+            output_file = output_dir / f"{db['NAME']}_{timestamp}.dump"
+            self._pg_dump(db, output_file)
+
+        self._record_backup_time()
+        self.stdout.write(self.style.SUCCESS(f"Backup written to {output_file}"))
+
+    def _pg_dump(self, db: dict, output_file: Path) -> None:
         pg_dump = _find_pg_dump()
         env = {"PGPASSWORD": db["PASSWORD"]} if db["PASSWORD"] else {}
 
@@ -73,7 +79,7 @@ class Command(BaseCommand):
             "-p", str(db["PORT"] or 5432),
             "-U", db["USER"],
             "-f", str(output_file),
-            db_name,
+            db["NAME"],
         ]
 
         result = subprocess.run(
@@ -82,9 +88,6 @@ class Command(BaseCommand):
 
         if result.returncode != 0:
             raise CommandError(f"pg_dump failed: {result.stderr}")
-
-        self._record_backup_time()
-        self.stdout.write(self.style.SUCCESS(f"Backup written to {output_file}"))
 
     def _record_backup_time(self) -> None:
         from django.utils import timezone

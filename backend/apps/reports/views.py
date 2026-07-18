@@ -5,6 +5,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from django.db.models import Count, Sum
+from django.db.models.functions import TruncDate
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -23,12 +24,18 @@ class ReportsViewSet(viewsets.ViewSet):
     @action(detail=False, methods=["get"])
     def sales(self, request):
         """Sales report — summary by date."""
-        sales = Sale.objects.filter(status="completed").values("date").annotate(
-            total_amount=Sum("grand_total"),
-            count=Count("id"),
-            paid=Sum("paid_amount"),
-            balance=Sum("balance_due"),
-        ).order_by("date")
+        sales = (
+            Sale.objects.filter(status="completed")
+            .annotate(day=TruncDate("date"))
+            .values("day")
+            .annotate(
+                total_amount=Sum("grand_total"),
+                count=Count("id"),
+                paid=Sum("paid_amount"),
+                balance=Sum("balance_due"),
+            )
+            .order_by("day")
+        )
         return Response({"results": list(sales)})
 
     @action(detail=False, methods=["get"])
@@ -50,7 +57,7 @@ class ReportsViewSet(viewsets.ViewSet):
         from apps.catalog.models import Product
 
         products = Product.objects.filter(is_active=True).annotate(
-            total_stock_kg=Sum("stock_entries__quantity_in_kg")
+            total_stock_kg=Sum("stock_entries__quantity")
         ).values("id", "sku", "name", "total_stock_kg", "retail_price").order_by("sku")
 
         results = []

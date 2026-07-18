@@ -25,41 +25,73 @@
     background: #0f766e; color: white; border: none; border-radius: 6px; cursor: pointer;
   }
   button:disabled { background: #94a3b8; cursor: not-allowed; }
+  button.secondary { background: transparent; color: #0f766e; border: 1px solid #cbd5e1; margin-top: 8px; }
   #progress { margin-top: 16px; font-size: 12px; color: #475569; min-height: 40px; white-space: pre-line; }
   #error { margin-top: 10px; font-size: 12px; color: #b91c1c; }
   .row { display: flex; gap: 10px; }
   .row > div { flex: 1; }
+  .option {
+    display: block; width: 100%; text-align: left; padding: 14px; margin-top: 10px;
+    border: 1px solid #cbd5e1; border-radius: 8px; background: white; cursor: pointer;
+  }
+  .option:hover { border-color: #0f766e; }
+  .option strong { display: block; font-size: 13px; color: #0f172a; }
+  .option span { display: block; font-size: 12px; color: #64748b; margin-top: 2px; }
+  .hidden { display: none; }
+  .back { background: none; border: none; color: #64748b; font-size: 12px; cursor: pointer; padding: 0; margin: 0 0 12px; text-align: left; }
 </style>
 </head>
 <body>
-  <h1>Connect to PostgreSQL</h1>
-  <p class="subtitle">
-    This runs once. Smart POS Software requires PostgreSQL to be installed on this
-    computer (see INSTALLATION.md). Enter the administrator account created when
-    PostgreSQL was installed — the application will create its own database and
-    account automatically.
-  </p>
 
-  <form id="form">
-    <div class="row">
-      <div>
-        <label for="host">Host</label>
-        <input id="host" value="localhost" />
+  <!-- Step 1: choose a database mode -->
+  <section id="step-mode">
+    <h1>Set up your database</h1>
+    <p class="subtitle">
+      This runs once. Choose how Smart POS Software should store your business data.
+    </p>
+
+    <button type="button" class="option" id="choose-sqlite">
+      <strong>Use SQLite (Recommended)</strong>
+      <span>No installation required — the app manages its own database automatically.</span>
+    </button>
+
+    <button type="button" class="option" id="choose-postgres">
+      <strong>Use PostgreSQL (Advanced)</strong>
+      <span>For larger, multi-computer setups. Requires PostgreSQL to already be installed.</span>
+    </button>
+  </section>
+
+  <!-- Step 2a: PostgreSQL credentials -->
+  <section id="step-postgres" class="hidden">
+    <button type="button" class="back" id="back-to-mode">&larr; Back</button>
+    <h1>Connect to PostgreSQL</h1>
+    <p class="subtitle">
+      Enter the administrator account created when PostgreSQL was installed —
+      the application will create its own database and account automatically.
+      This password is used once and never stored.
+    </p>
+
+    <form id="form">
+      <div class="row">
+        <div>
+          <label for="host">Host</label>
+          <input id="host" value="localhost" />
+        </div>
+        <div>
+          <label for="port">Port</label>
+          <input id="port" value="5432" />
+        </div>
       </div>
-      <div>
-        <label for="port">Port</label>
-        <input id="port" value="5432" />
-      </div>
-    </div>
 
-    <label for="adminUser">PostgreSQL administrator username</label>
-    <input id="adminUser" value="postgres" />
+      <label for="adminUser">PostgreSQL administrator username</label>
+      <input id="adminUser" value="postgres" />
 
-    <label for="adminPassword">PostgreSQL administrator password</label>
-    <input id="adminPassword" type="password" />
+      <label for="adminPassword">PostgreSQL administrator password</label>
+      <input id="adminPassword" type="password" />
 
-    <button id="submit" type="submit">Connect &amp; Continue</button>
-  </form>
+      <button id="submit" type="submit">Connect &amp; Continue</button>
+    </form>
+  </section>
 
   <div id="progress"></div>
   <div id="error"></div>

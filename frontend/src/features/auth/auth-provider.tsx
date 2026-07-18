@@ -57,11 +57,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener(AUTH_EXPIRED_EVENT, handleExpired);
   }, [queryClient]);
 
-  const login = React.useCallback(async (payload: LoginRequest) => {
-    const { user: loggedIn } = await authService.login(payload);
-    setUser(loggedIn);
-    return loggedIn;
-  }, []);
+  const login = React.useCallback(
+    async (payload: LoginRequest) => {
+      const { user: loggedIn } = await authService.login(payload);
+      setUser(loggedIn);
+      // Branding/receipt-profile may have been fetched (or left in-flight and
+      // cancelled) while the pre-login screens were briefly mounted; force a
+      // fresh read now so the signed-in app never shows stale business
+      // identity in the sidebar, window title, or receipts.
+      queryClient.invalidateQueries({ queryKey: ["branding"] });
+      queryClient.invalidateQueries({ queryKey: ["receipt-profile"] });
+      return loggedIn;
+    },
+    [queryClient]
+  );
 
   const logout = React.useCallback(async () => {
     await authService.logout();

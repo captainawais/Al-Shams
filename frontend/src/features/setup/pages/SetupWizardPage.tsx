@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useNavigate } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { Building2, Loader2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -23,6 +24,7 @@ import { setupService } from "@/features/setup/setup.service";
  */
 export default function SetupWizardPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
 
@@ -68,6 +70,7 @@ export default function SetupWizardPage() {
         admin_username: values.admin_username,
         admin_password: values.admin_password,
       });
+      queryClient.setQueryData(["setup", "status"], { is_configured: true });
       toast.success("Setup complete — you can now sign in.");
       navigate(paths.login, { replace: true });
     } catch (error) {

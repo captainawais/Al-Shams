@@ -23,6 +23,8 @@ export function useUpdateSettings() {
     mutationFn: (patch: Partial<Settings>) => settingsService.update(patch),
     onSuccess: (updated) => {
       qc.setQueryData(settingsKeys.all, updated);
+      qc.invalidateQueries({ queryKey: ["branding"] });
+      qc.invalidateQueries({ queryKey: ["receipt-profile"] });
       toast.success("Settings saved.");
     },
   });
@@ -35,6 +37,8 @@ export function useUploadLogo() {
     mutationFn: (file: File) => settingsService.uploadLogo(file),
     onSuccess: (updated) => {
       qc.setQueryData(settingsKeys.all, updated);
+      qc.invalidateQueries({ queryKey: ["branding"] });
+      qc.invalidateQueries({ queryKey: ["receipt-profile"] });
       toast.success("Logo updated.");
     },
     onError: () => toast.error("Could not upload the logo."),

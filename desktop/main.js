@@ -17,6 +17,13 @@ const fs = require("node:fs");
 const { spawn, execFile } = require("node:child_process");
 const http = require("node:http");
 
+// Electron defaults app.getPath("userData") to package.json's "name" field
+// (an npm-style slug, "smart-pos-software-desktop") rather than the
+// customer-facing product name — set it explicitly so the data folder a
+// customer might stumble into (%APPDATA%/...) matches the product they
+// installed, not an internal package identifier.
+app.setName("Smart POS Software");
+
 // Full technical detail (stack traces, pip/Django output) is written here,
 // never shown directly to the customer — see `logTechnicalError` /
 // `showFriendlyError` below.
@@ -88,6 +95,11 @@ const BACKEND_URL = `http://127.0.0.1:${BACKEND_PORT}`;
 let mainWindow = null;
 let bootstrapWindow = null;
 let backendProcess = null;
+// Set just before we programmatically close the bootstrap window because
+// setup succeeded and we're about to open the main window — distinguishes
+// that from the customer closing the setup window themselves to cancel,
+// which should quit the app for real (see `window-all-closed` below).
+let isTransitioningToMainWindow = false;
 
 function venvPython() {
   return process.platform === "win32"
@@ -156,12 +168,44 @@ async function ensureVirtualEnvironment() {
   await run(venvPython(), ["-m", "pip", "install", "-r", "requirements/prod.txt"]);
 }
 
+// Default (recommended) database location — inside Electron's per-user app
+// data folder, never inside the (possibly read-only, possibly per-machine)
+// install directory. Created on first launch if SQLite mode is chosen.
+const SQLITE_DB_PATH = path.join(app.getPath("userData"), "database", "smartpos.sqlite3");
+
+/** Merge key=value pairs into backend/.env, preserving any other existing keys. */
+function writeEnvFile(vars) {
+  let lines = fs.existsSync(ENV_FILE) ? fs.readFileSync(ENV_FILE, "utf-8").split("\n") : [];
+  for (const [key, value] of Object.entries(vars)) {
+    const prefix = `${key}=`;
+    const index = lines.findIndex((line) => line.startsWith(prefix));
+    const line = `${key}=${value}`;
+    if (index >= 0) lines[index] = line;
+    else lines.push(line);
+  }
+  fs.writeFileSync(ENV_FILE, lines.filter((l) => l.trim() !== "").join("\n") + "\n");
+}
+
+/** True once either SQLite or PostgreSQL has been configured in backend/.env. */
 function isDatabaseProvisioned() {
   if (!fs.existsSync(ENV_FILE)) return false;
   const contents = fs.readFileSync(ENV_FILE, "utf-8");
-  const hasDatabaseUrl = /^DATABASE_URL=postgres/m.test(contents);
-  const usesSqlite = /^USE_SQLITE=True/mi.test(contents);
-  return hasDatabaseUrl && !usesSqlite;
+  const usesSqlite = /^USE_SQLITE=True/im.test(contents);
+  if (usesSqlite) return /^SQLITE_DB_PATH=.+/m.test(contents);
+  return /^DATABASE_URL=postgres/m.test(contents);
+}
+
+/** SQLite mode: no PostgreSQL, no admin credentials — just pick the file location and migrate. */
+async function chooseSqliteMode() {
+  fs.mkdirSync(path.dirname(SQLITE_DB_PATH), { recursive: true });
+  writeEnvFile({
+    USE_SQLITE: "True",
+    SQLITE_DB_PATH: SQLITE_DB_PATH.replace(/\\/g, "/"),
+  });
+  if (!/^DJANGO_SECRET_KEY=/m.test(fs.existsSync(ENV_FILE) ? fs.readFileSync(ENV_FILE, "utf-8") : "")) {
+    writeEnvFile({ DJANGO_SECRET_KEY: require("node:crypto").randomBytes(40).toString("base64url") });
+  }
+  await runMigrations();
 }
 
 async function runBootstrapDb(credentials) {
@@ -305,6 +349,16 @@ ipcMain.handle("setup:submit-credentials", async (_event, credentials) => {
   }
 });
 
+ipcMain.handle("setup:choose-sqlite", async () => {
+  try {
+    await chooseSqliteMode();
+    return { ok: true };
+  } catch (error) {
+    logTechnicalError("database_setup_failed", error);
+    return { ok: false, message: friendlyMessage("migration_failed") };
+  }
+});
+
 async function boot() {
   let step = "dependency_install_failed";
   try {
@@ -313,12 +367,21 @@ async function boot() {
     if (!isDatabaseProvisioned()) {
       step = "database_setup_failed";
       createBootstrapWindow();
-      // The renderer calls `setup:submit-credentials` above once the
-      // customer submits the PostgreSQL admin form; we simply wait here
-      // until that IPC call has succeeded and the window is closed.
-      await new Promise((resolve) => {
-        ipcMain.once("setup:complete", resolve);
+      // The renderer calls `setup:submit-credentials`/`setup:choose-sqlite`
+      // once the customer completes the form; we wait here until that IPC
+      // call has succeeded. If the customer closes the window instead
+      // (canceling setup), resolve with "cancelled" so boot() can exit
+      // cleanly rather than hang forever waiting for a signal that will
+      // never come.
+      const outcome = await new Promise((resolve) => {
+        ipcMain.once("setup:complete", () => resolve("completed"));
+        bootstrapWindow.once("closed", () => resolve("cancelled"));
       });
+      if (outcome === "cancelled") {
+        app.quit();
+        return;
+      }
+      isTransitioningToMainWindow = true;
       bootstrapWindow?.close();
     } else {
       step = "migration_failed";
@@ -328,6 +391,7 @@ async function boot() {
     step = "server_start_failed";
     await startDjangoServer();
     createMainWindow();
+    isTransitioningToMainWindow = false;
   } catch (error) {
     showFriendlyError(step, error);
     app.quit();
@@ -336,7 +400,16 @@ async function boot() {
 
 app.whenReady().then(boot);
 
+// The bootstrap window is intentionally closed mid-startup once database
+// setup succeeds (see `boot()`), *before* the main window opens — without
+// this guard, Electron's default "quit when the last window closes"
+// behavior would race ahead and quit the whole app right then, never
+// reaching `createMainWindow()`. `isTransitioningToMainWindow` is the signal
+// for exactly that moment; the customer closing the setup window themselves
+// to cancel (which does *not* set that flag — see boot()) still quits
+// immediately, as expected.
 app.on("window-all-closed", () => {
+  if (isTransitioningToMainWindow) return;
   if (backendProcess) backendProcess.kill();
   if (process.platform !== "darwin") app.quit();
 });
