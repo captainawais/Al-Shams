@@ -16,8 +16,12 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from apps.accounts.constants import Permission
+from apps.activity.constants import ACTION_UPDATE
+from apps.activity.services import record_activity
 from apps.company.models import Company
-from apps.company.serializers import CompanySerializer, LogoUploadSerializer
+from apps.company.serializers import CompanySerializer, LogoUploadSerializer, TestEmailSerializer
+from apps.core.exceptions import BusinessRuleError
+from apps.core.mail import send_test_email
 from apps.core.permissions import HasPermission, HasReadWritePermission
 
 BACKUP_DIR = Path(django_settings.BASE_DIR) / "backups"
@@ -39,8 +43,15 @@ def branding(_request: Request) -> Response:
         {
             "name": company.name,
             "logo_url": company.logo.url if company.logo else None,
+            "logo_thumbnail_url": company.logo_thumbnail.url if company.logo_thumbnail else None,
             "currency": company.currency,
             "locale": company.locale,
+            # Formatting preferences only — never a secret, and every screen
+            # that renders money (including pre-login) needs these to agree.
+            "currency_symbol": company.currency_symbol,
+            "currency_position": company.currency_position,
+            "decimal_places": company.decimal_places,
+            "thousands_separator": company.thousands_separator,
         }
     )
 
@@ -93,6 +104,10 @@ class CompanyViewSet(viewsets.ViewSet):
         serializer = CompanySerializer(company, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         serializer.save()
+        record_activity(
+            user=request.user, action=ACTION_UPDATE, resource="Company",
+            resource_id=company.id, description="Updated company settings", request=request,
+        )
         return Response(serializer.data)
 
     def partial_update(self, request, pk=None):
@@ -106,7 +121,23 @@ class CompanyViewSet(viewsets.ViewSet):
         serializer = LogoUploadSerializer(company, data=request.data)
         serializer.is_valid(raise_exception=True)
         serializer.save()
-        return Response(CompanySerializer(company).data)
+        response_data = CompanySerializer(company).data
+        response_data["warning"] = serializer.warning
+        return Response(response_data)
+
+    @action(detail=False, methods=["post"], url_path="email/test")
+    def test_email(self, request):
+        """Send a test email through whatever SMTP settings are currently saved,
+        so the Owner can confirm delivery actually works before relying on it."""
+        serializer = TestEmailSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            send_test_email(serializer.validated_data["recipient"])
+        except Exception as exc:
+            raise BusinessRuleError(
+                f"Could not send test email: {exc}", code="email_send_failed"
+            ) from exc
+        return Response({"status": "sent"})
 
 
 def _backup_record(path: Path) -> dict:

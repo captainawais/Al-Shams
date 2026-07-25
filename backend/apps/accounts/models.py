@@ -2,11 +2,18 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
 from django.db import models
 from django.utils import timezone
 
 from apps.accounts.constants import Role, get_role_permissions, role_has_permission
+
+# Narrow, additive brute-force guard — deliberately separate from the
+# fixed-role permission system in accounts/constants.py.
+FAILED_LOGIN_LOCKOUT_THRESHOLD = 5
+FAILED_LOGIN_LOCKOUT_DURATION = timedelta(minutes=15)
 
 
 class UserManager(BaseUserManager):
@@ -82,6 +89,10 @@ class User(AbstractBaseUser, PermissionsMixin):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    # Failed-login lockout — resets on a successful sign-in.
+    failed_login_attempts = models.PositiveIntegerField(default=0)
+    locked_until = models.DateTimeField(null=True, blank=True)
+
     objects = UserManager()
 
     USERNAME_FIELD = "username"
@@ -108,3 +119,54 @@ class User(AbstractBaseUser, PermissionsMixin):
         governs the admin site, this one governs the REST API.
         """
         return role_has_permission(self.role, permission)
+
+    @property
+    def is_locked_out(self) -> bool:
+        return bool(self.locked_until and self.locked_until > timezone.now())
+
+    def register_failed_login(self) -> None:
+        """Count a failed attempt; lock the account once the threshold is hit."""
+        self.failed_login_attempts += 1
+        if self.failed_login_attempts >= FAILED_LOGIN_LOCKOUT_THRESHOLD:
+            self.locked_until = timezone.now() + FAILED_LOGIN_LOCKOUT_DURATION
+            self.failed_login_attempts = 0
+        self.save(update_fields=["failed_login_attempts", "locked_until"])
+
+    def register_successful_login(self) -> None:
+        """Clear any lockout state — a good password is proof this wasn't an attacker."""
+        if self.failed_login_attempts or self.locked_until:
+            self.failed_login_attempts = 0
+            self.locked_until = None
+            self.save(update_fields=["failed_login_attempts", "locked_until"])
+
+
+class OTPPurpose(models.TextChoices):
+    """What a one-time code is being used to verify."""
+
+    SETUP_VERIFY = "setup_verify", "First-run setup email verification"
+    EMAIL_CHANGE = "email_change", "Email address change"
+
+
+class EmailOTP(models.Model):
+    """
+    A short-lived, single-use verification code sent to an email address.
+
+    Not tied to a `User` — used before an account exists (first-run setup) and
+    to verify a *new* address before it replaces an existing one (email
+    change), so it stands alone rather than living on `User`.
+    """
+
+    email = models.EmailField(db_index=True)
+    purpose = models.CharField(max_length=20, choices=OTPPurpose.choices)
+    code_hash = models.CharField(max_length=64)
+    expires_at = models.DateTimeField()
+    attempts = models.PositiveIntegerField(default=0)
+    consumed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "accounts_email_otp"
+        indexes = [models.Index(fields=["email", "purpose"])]
+
+    def __str__(self) -> str:
+        return f"OTP({self.email}, {self.purpose})"

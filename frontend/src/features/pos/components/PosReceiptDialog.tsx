@@ -9,18 +9,22 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
-import { formatCurrency, formatDateTime } from "@/lib/utils/format";
 import { PRODUCT_NAME } from "@/constants/app";
 import { useReceiptProfile } from "@/lib/branding/useBranding";
+import { useDefaultInvoiceTemplate } from "@/features/invoice-designer/hooks";
+import { resolvePreviewStyle } from "@/features/invoice-designer/default-layout";
+import { InvoicePreview, type InvoicePreviewData } from "@/features/invoice-designer/components/InvoicePreview";
 import type { PosSaleResponse } from "../types";
 
 /**
- * Post-sale confirmation with a printable receipt summary.
+ * Post-sale confirmation with a printable receipt.
  *
- * Printing uses the browser's print dialog against a print-only stylesheet —
- * this works with the thermal printers shops already have installed via the OS,
- * and needs no native integration. Configurable templates live in Settings.
+ * The receipt body is rendered by the shared `InvoicePreview` against the
+ * business's default Invoice Designer template — so the printed page is
+ * exactly the customizable design the owner previewed in Settings, not a
+ * separate hardcoded layout. Printing uses the browser's print dialog against
+ * a print-only stylesheet (`.invoice-print-target`), which works with the
+ * thermal printers shops already have installed via the OS.
  */
 export function PosReceiptDialog({
   sale,
@@ -31,9 +35,35 @@ export function PosReceiptDialog({
 }) {
   const { t } = useTranslation("pos");
   const { data: receiptProfile } = useReceiptProfile();
+  const { data: defaultTemplate } = useDefaultInvoiceTemplate();
   if (!sale) return null;
 
-  const brandName = receiptProfile?.name?.trim() || PRODUCT_NAME;
+  const previewData: InvoicePreviewData = {
+    business: {
+      name: receiptProfile?.name?.trim() || PRODUCT_NAME,
+      address: receiptProfile?.address,
+      phone: receiptProfile?.phone,
+      logoUrl: receiptProfile?.logo_url,
+      taxNumber: receiptProfile?.tax_number,
+    },
+    customer: { name: sale.customer_name },
+    invoice: { number: sale.invoice_no, date: sale.created_at, paymentMethod: undefined },
+    lines: sale.lines.map((l) => ({
+      name: l.product_name,
+      qty: l.quantity,
+      unitPrice: l.unit_price,
+      discount: l.discount,
+      total: l.line_total,
+    })),
+    totals: {
+      subtotal: sale.subtotal,
+      discount: sale.discount_total,
+      tax: sale.tax_amount,
+      grandTotal: sale.grand_total,
+      paid: sale.paid_amount,
+      balanceDue: sale.balance_due,
+    },
+  };
 
   return (
     <Dialog open={Boolean(sale)} onOpenChange={(open) => !open && onClose()}>
@@ -50,72 +80,8 @@ export function PosReceiptDialog({
           </div>
         </DialogHeader>
 
-        {/* Receipt body — also the print target. */}
-        <div id="pos-receipt" className="space-y-3 rounded-lg border border-dashed border-border p-4 text-sm">
-          <div className="text-center">
-            {receiptProfile?.logo_url && (
-              <img src={receiptProfile.logo_url} alt="" className="mx-auto mb-2 h-10 w-10 object-contain" />
-            )}
-            <p className="font-semibold text-foreground">{brandName}</p>
-            {receiptProfile?.address && (
-              <p className="text-xs text-muted-foreground">{receiptProfile.address}</p>
-            )}
-            {receiptProfile?.phone && <p className="text-xs text-muted-foreground">{receiptProfile.phone}</p>}
-            {receiptProfile?.tax_number && (
-              <p className="text-xs text-muted-foreground">NTN: {receiptProfile.tax_number}</p>
-            )}
-            <p className="text-xs text-muted-foreground">{formatDateTime(sale.created_at)}</p>
-            {receiptProfile?.receipt_header && (
-              <p className="pt-1 text-xs text-muted-foreground">{receiptProfile.receipt_header}</p>
-            )}
-          </div>
-          <Separator />
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">{t("customer")}</span>
-            <span className="text-foreground">{sale.customer_name}</span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">{t("receiptSubtotal")}</span>
-            <span className="tabular-nums text-foreground">{formatCurrency(sale.subtotal)}</span>
-          </div>
-          {sale.discount_total > 0 && (
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">{t("receiptDiscount")}</span>
-              <span className="tabular-nums text-foreground">− {formatCurrency(sale.discount_total)}</span>
-            </div>
-          )}
-          {sale.tax_amount > 0 && (
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">{t("receiptTax")}</span>
-              <span className="tabular-nums text-foreground">{formatCurrency(sale.tax_amount)}</span>
-            </div>
-          )}
-          <Separator />
-          <div className="flex justify-between font-semibold">
-            <span className="text-foreground">{t("receiptTotal")}</span>
-            <span className="tabular-nums text-foreground">{formatCurrency(sale.grand_total)}</span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">{t("paid")}</span>
-            <span className="tabular-nums text-foreground">{formatCurrency(sale.paid_amount)}</span>
-          </div>
-          {sale.change_due > 0 && (
-            <div className="flex justify-between font-medium">
-              <span className="text-foreground">{t("change")}</span>
-              <span className="tabular-nums text-success">{formatCurrency(sale.change_due)}</span>
-            </div>
-          )}
-          {sale.balance_due > 0 && (
-            <div className="flex justify-between font-medium">
-              <span className="text-foreground">{t("balanceOnAccount")}</span>
-              <span className="tabular-nums text-warning-foreground dark:text-warning">
-                {formatCurrency(sale.balance_due)}
-              </span>
-            </div>
-          )}
-          <p className="pt-2 text-center text-xs text-muted-foreground">
-            {receiptProfile?.receipt_footer || t("thankYou")}
-          </p>
+        <div className="invoice-print-target max-h-[60vh] overflow-y-auto custom-scrollbar rounded-lg border border-dashed border-border">
+          <InvoicePreview style={resolvePreviewStyle(defaultTemplate)} data={previewData} />
         </div>
 
         <DialogFooter className="sm:justify-between">

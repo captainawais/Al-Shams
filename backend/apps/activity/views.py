@@ -4,10 +4,13 @@ from __future__ import annotations
 
 from rest_framework import mixins, viewsets
 from rest_framework.decorators import action
+from rest_framework.filters import SearchFilter
 from rest_framework.response import Response
 
+from apps.accounts.constants import Permission
 from apps.activity.models import ActivityLog, Notification
 from apps.activity.serializers import ActivityLogSerializer, NotificationSerializer
+from apps.core.permissions import HasPermission
 
 
 class NotificationViewSet(
@@ -40,14 +43,28 @@ class NotificationViewSet(
 
 
 class ActivityLogViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
-    """/activity-logs/ — user activity logs."""
+    """/activity-logs/ — read-only, append-only activity feed."""
 
     queryset = ActivityLog.objects.all()
     serializer_class = ActivityLogSerializer
+    permission_classes = [HasPermission]
+    required_permission = Permission.USER_MANAGE
+
+    filter_backends = [SearchFilter]
+    search_fields = ["description", "action", "resource", "user__full_name"]
+    ordering = ["-created_at"]
 
     def get_queryset(self):
-        # Filter by user if requested
+        queryset = ActivityLog.objects.select_related("user").order_by("-created_at")
+
         user_id = self.request.query_params.get("user_id")
         if user_id:
-            return ActivityLog.objects.filter(user_id=user_id).order_by("-created_at")
-        return ActivityLog.objects.all().order_by("-created_at")
+            queryset = queryset.filter(user_id=user_id)
+
+        # Aliased as `module` on the wire (see ActivityLogSerializer); the
+        # underlying column is `resource`.
+        module = self.request.query_params.get("module")
+        if module:
+            queryset = queryset.filter(resource=module)
+
+        return queryset

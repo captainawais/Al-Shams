@@ -5,9 +5,12 @@ import { tokenStorage } from "@/lib/storage/token-storage";
 import { authMock } from "./auth.mock";
 import type {
   AuthUser,
+  ChangeEmailRequest,
   ForgotPasswordRequest,
+  ForgotUsernameRequest,
   LoginRequest,
   LoginResponse,
+  RequestEmailChangeOtpRequest,
   ResetPasswordRequest,
 } from "./types";
 
@@ -59,5 +62,28 @@ export const authService = {
   async resetPassword(payload: ResetPasswordRequest): Promise<void> {
     if (env.useMocks) return authMock.resetPassword(payload.token);
     await apiPost(endpoints.auth.resetPassword, payload);
+  },
+
+  async forgotUsername(payload: ForgotUsernameRequest): Promise<void> {
+    if (env.useMocks) return authMock.forgotUsername();
+    await apiPost(endpoints.auth.forgotUsername, payload);
+  },
+
+  async changePassword(currentPassword: string, newPassword: string): Promise<void> {
+    if (env.useMocks) return authMock.changePassword(currentPassword);
+    await apiPost(endpoints.auth.changePassword, {
+      current_password: currentPassword,
+      new_password: newPassword,
+    });
+  },
+
+  async requestEmailChangeOtp(payload: RequestEmailChangeOtpRequest): Promise<void> {
+    if (env.useMocks) return authMock.requestEmailChangeOtp();
+    await apiPost(endpoints.auth.requestEmailChangeOtp, payload);
+  },
+
+  async changeEmail(payload: ChangeEmailRequest): Promise<AuthUser> {
+    if (env.useMocks) return authMock.changeEmail(payload.current_password, payload.new_email);
+    return apiPost<AuthUser>(endpoints.auth.changeEmail, payload);
   },
 };

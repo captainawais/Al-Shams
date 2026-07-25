@@ -17,7 +17,7 @@ class CustomerSerializer(AuditableModelMixin, serializers.ModelSerializer):
             "id", "customer_code", "customer_type", "segment",
             "name", "business_name", "phone", "whatsapp", "email", "cnic",
             "address", "city", "notes", "credit_limit", "outstanding_balance",
-            "status", "avatar_url", "registration_date",
+            "status", "tags", "blocked_reason", "avatar_url", "registration_date",
             "is_active", "created_at", "updated_at", "created_by", "updated_by",
         )
         read_only_fields = (
@@ -45,6 +45,24 @@ class SupplierSerializer(AuditableModelMixin, serializers.ModelSerializer):
             "id", "supplier_code", "outstanding_payable",
             "is_active", "created_at", "updated_at", "created_by", "updated_by",
         )
+
+
+class CustomerMergeSerializer(serializers.Serializer):
+    """Write-only payload for /customers/{id}/merge/ — `source_id` merges into the URL's customer."""
+
+    source_id = serializers.PrimaryKeyRelatedField(queryset=Customer.objects.all())
+
+
+class CustomerSummarySerializer(serializers.Serializer):
+    """Aggregate figures for the customer profile/analytics panel."""
+
+    total_purchases = serializers.DecimalField(max_digits=14, decimal_places=2)
+    total_paid = serializers.DecimalField(max_digits=14, decimal_places=2)
+    invoice_count = serializers.IntegerField()
+    average_sale = serializers.DecimalField(max_digits=14, decimal_places=2)
+    last_purchase_date = serializers.DateField(allow_null=True)
+    last_payment_date = serializers.DateTimeField(allow_null=True)
+    outstanding_balance = serializers.DecimalField(max_digits=14, decimal_places=2)
 
 
 class LedgerEntrySerializer(serializers.Serializer):

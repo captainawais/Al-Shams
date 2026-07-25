@@ -12,12 +12,19 @@ import { formatDateTime } from "@/lib/utils/format";
 import { DOCUMENT_STATUS_META, PAYMENT_MODE_LABELS, PAYMENT_STATUS_META } from "@/constants/trade";
 import { paths } from "@/app/router/paths";
 import { useSale } from "@/features/sales/hooks";
+import { useReceiptProfile } from "@/lib/branding/useBranding";
+import { useDefaultInvoiceTemplate } from "@/features/invoice-designer/hooks";
+import { resolvePreviewStyle } from "@/features/invoice-designer/default-layout";
+import { InvoicePreview, type InvoicePreviewData } from "@/features/invoice-designer/components/InvoicePreview";
+import { PRODUCT_NAME } from "@/constants/app";
 
 /** Full sales invoice: header, line items, and totals. */
 export default function SaleDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { data: sale, isLoading, isError, error } = useSale(id);
+  const { data: receiptProfile } = useReceiptProfile();
+  const { data: defaultTemplate } = useDefaultInvoiceTemplate();
 
   if (isLoading) return <FullScreenLoader label="Loading invoice…" />;
 
@@ -33,6 +40,38 @@ export default function SaleDetailPage() {
       </Card>
     );
   }
+
+  const previewData: InvoicePreviewData = {
+    business: {
+      name: receiptProfile?.name?.trim() || PRODUCT_NAME,
+      address: receiptProfile?.address,
+      phone: receiptProfile?.phone,
+      logoUrl: receiptProfile?.logo_url,
+      taxNumber: receiptProfile?.tax_number,
+    },
+    customer: { name: sale.customer_name },
+    invoice: {
+      number: sale.invoice_no,
+      date: sale.date,
+      cashier: sale.created_by,
+      paymentMethod: PAYMENT_MODE_LABELS[sale.payment_mode],
+    },
+    lines: sale.lines.map((l) => ({
+      name: l.product_name,
+      qty: l.quantity,
+      unitPrice: l.unit_price,
+      discount: l.discount,
+      total: l.line_total,
+    })),
+    totals: {
+      subtotal: sale.subtotal,
+      discount: sale.discount_total,
+      tax: sale.tax_amount,
+      grandTotal: sale.grand_total,
+      paid: sale.paid_amount,
+      balanceDue: sale.balance_due,
+    },
+  };
 
   return (
     <div className="space-y-6">
@@ -104,6 +143,13 @@ export default function SaleDetailPage() {
           </CardContent>
         </Card>
       )}
+
+      {/* Hidden on screen — becomes the sole visible content when printing
+          (see .invoice-print-target in globals.css), fixing the prior bug
+          where Print reproduced the whole app chrome. */}
+      <div className="invoice-print-target hidden print:block">
+        <InvoicePreview style={resolvePreviewStyle(defaultTemplate)} data={previewData} />
+      </div>
     </div>
   );
 }

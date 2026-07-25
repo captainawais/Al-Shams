@@ -48,7 +48,7 @@ class DashboardViewSet(viewsets.ViewSet):
         from apps.parties.models import Customer, Supplier
         from apps.purchases.models import Purchase
 
-        today = timezone.now().date()
+        today = timezone.localdate()
 
         sales_today = Sale.objects.filter(date__date=today, status="completed")
         today_sales_total = sales_today.aggregate(total=Sum("grand_total"))["total"] or Decimal("0")
@@ -112,7 +112,7 @@ class DashboardViewSet(viewsets.ViewSet):
         """Sales vs. purchases trend over the last 30 days."""
         from apps.purchases.models import Purchase
 
-        today = timezone.now().date()
+        today = timezone.localdate()
         start_date = today - timedelta(days=30)
 
         sales_by_day = dict(
@@ -143,7 +143,7 @@ class DashboardViewSet(viewsets.ViewSet):
     @action(detail=False, methods=["get"], url_path="top-products")
     def top_products(self, request):
         """Top 10 products by revenue over the last 30 days."""
-        today = timezone.now().date()
+        today = timezone.localdate()
         start_date = today - timedelta(days=30)
 
         top = (

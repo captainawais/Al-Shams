@@ -32,6 +32,14 @@ export const customerSchema = z
       .min(0, "Credit limit cannot be negative")
       .max(100_000_000, "Credit limit is unrealistically high"),
     notes: optionalText(1000),
+    status: z.enum(["active", "inactive", "blocked"]),
+    blocked_reason: optionalText(200),
+    /** Comma-separated in the form; split into an array before submitting. */
+    tags: z.string().max(300).optional().default(""),
+  })
+  .refine((data) => data.status !== "blocked" || (data.blocked_reason ?? "") !== "", {
+    message: "A reason is required when blocking a customer",
+    path: ["blocked_reason"],
   })
   // A regular customer must be reachable — the ledger and reminders depend on it.
   .refine((data) => data.customer_type !== "regular" || (data.phone ?? "") !== "", {

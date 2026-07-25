@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useLocation, useNavigate, Link } from "react-router-dom";
-import { Eye, EyeOff, LogIn } from "lucide-react";
+import { Eye, EyeOff, LogIn, DatabaseBackup } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,7 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const [showPassword, setShowPassword] = useState(false);
+  const [restoring, setRestoring] = useState(false);
   const { data: branding } = useBranding();
   const brandName = branding?.name?.trim() || PRODUCT_NAME;
 
@@ -61,6 +62,32 @@ export default function LoginPage() {
     }
   };
 
+  // Only available in the packaged desktop app — the native file picker and
+  // confirmation dialog live in the Electron main process, not the browser,
+  // so this restores an existing/older database without requiring a sign-in
+  // first (whoever can launch the app already has full filesystem access to
+  // the database file itself; the confirmation dialog is the real safeguard
+  // against an accidental click, not this app's own login).
+  const onRestoreDatabase = async () => {
+    if (!window.electronApi) return;
+    setRestoring(true);
+    const unsubscribe = window.electronApi.onRestoreProgress((message) => toast.message(message));
+    try {
+      const result = await window.electronApi.restoreDatabase();
+      if (result.ok) {
+        toast.success(t("restoreDatabaseSuccess"));
+        window.location.reload();
+      } else if (result.cancelled) {
+        toast.info(t("restoreDatabaseCancelled"));
+      } else {
+        toast.error(result.message || t("unexpectedError"));
+      }
+    } finally {
+      setRestoring(false);
+      unsubscribe?.();
+    }
+  };
+
   return (
     <div className="space-y-8">
       <div className="space-y-2">
@@ -72,7 +99,12 @@ export default function LoginPage() {
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
         <div className="space-y-2">
-          <Label htmlFor="identifier">{t("usernameOrEmail")}</Label>
+          <div className="flex items-center justify-between">
+            <Label htmlFor="identifier">{t("usernameOrEmail")}</Label>
+            <Link to={paths.forgotUsername} className="text-xs font-medium text-primary hover:underline">
+              {t("forgotUsername")}
+            </Link>
+          </div>
           <Input
             id="identifier"
             autoComplete="username"
@@ -133,6 +165,18 @@ export default function LoginPage() {
           <code className="rounded bg-background px-1 py-0.5 font-mono">owner</code> /{" "}
           <code className="rounded bg-background px-1 py-0.5 font-mono">alshams</code>. {t("demoModeOtherRoles")}
         </div>
+      )}
+
+      {window.isElectron && (
+        <button
+          type="button"
+          onClick={onRestoreDatabase}
+          disabled={restoring}
+          className="flex w-full items-center justify-center gap-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground disabled:opacity-60"
+        >
+          <DatabaseBackup className="h-3.5 w-3.5" />
+          {t("restoreDatabase")}
+        </button>
       )}
     </div>
   );

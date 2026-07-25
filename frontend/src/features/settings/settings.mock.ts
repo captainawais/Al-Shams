@@ -14,10 +14,15 @@ let current: Settings = {
     address: "Shop 4, Jodia Bazar",
     city: "Karachi",
     logo_url: null,
+    logo_thumbnail_url: null,
     receipt_header: null,
     receipt_footer: "Thank you for your business! Goods once sold are returnable within 3 days with receipt.",
     currency: "PKR",
     locale: "en-US",
+    currency_symbol: "",
+    currency_position: "before",
+    decimal_places: 2,
+    thousands_separator: ",",
   },
   printer: {
     receipt_width: "80mm",
@@ -38,6 +43,27 @@ let current: Settings = {
     frequency: "daily",
     retention_count: 14,
     last_backup_at: "2026-07-15T02:00:00Z",
+  },
+  pricing: {
+    enable_wholesale_pricing: true,
+    enable_vip_pricing: false,
+  },
+  numbering: {
+    invoice_prefix: "INV",
+    purchase_prefix: "PO",
+    customer_prefix: "CUST",
+    supplier_prefix: "SUP",
+  },
+  notifications: {
+    toggles: {},
+  },
+  email: {
+    smtp_host: "",
+    smtp_port: 587,
+    smtp_username: "",
+    smtp_password_set: false,
+    smtp_use_tls: true,
+    smtp_from_email: "",
   },
 };
 
@@ -62,11 +88,19 @@ export const settingsMock = {
       printer: { ...current.printer, ...(patch.printer ?? {}) },
       preferences: { ...current.preferences, ...(patch.preferences ?? {}) },
       backup: { ...current.backup, ...(patch.backup ?? {}) },
+      pricing: { ...current.pricing, ...(patch.pricing ?? {}) },
+      numbering: { ...current.numbering, ...(patch.numbering ?? {}) },
+      notifications: {
+        toggles: { ...current.notifications.toggles, ...(patch.notifications?.toggles ?? {}) },
+      },
+      email: { ...current.email, ...(patch.email ?? {}) },
     };
     return delay(current, 400);
   },
 
   listBackups: (): Promise<BackupRecord[]> => delay(BACKUPS),
+
+  sendTestEmail: (_recipient: string): Promise<{ status: string }> => delay({ status: "sent" }, 500),
 
   createBackup(): Promise<BackupRecord> {
     const backup: BackupRecord = {

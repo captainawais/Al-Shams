@@ -8,6 +8,8 @@ import { useDebounce } from "@/hooks/use-debounce";
 import { ApiError } from "@/lib/api/api-error";
 import { UNIT_TYPES, type UnitType } from "@/constants/units";
 import { useProducts } from "@/features/products/hooks";
+import { useSettings } from "@/features/settings/hooks";
+import { useShortcutHandler } from "@/features/shortcuts/useShortcutHandler";
 import type { Product } from "@/features/products/types";
 import type { Customer } from "@/features/customers/types";
 import { PosProductGrid } from "../components/PosProductGrid";
@@ -41,11 +43,22 @@ export default function PosPage() {
   const products = useMemo(() => data?.items ?? [], [data]);
 
   const { setPriceTier } = cart;
+  const { data: settings } = useSettings();
+  const pricing = settings?.pricing;
 
-  // Wholesale customers are billed at the wholesale tier automatically.
+  // Wholesale/VIP customers are billed at their tier automatically — but only
+  // for tiers the business has actually enabled (Settings → Pricing); a
+  // disabled tier's customers still bill at retail.
   useEffect(() => {
-    setPriceTier(customer?.segment === "wholesale" ? "wholesale" : "retail");
-  }, [customer, setPriceTier]);
+    const segment = customer?.segment;
+    if (segment === "wholesale" && pricing?.enable_wholesale_pricing) {
+      setPriceTier("wholesale");
+    } else if (segment === "vip" && pricing?.enable_vip_pricing) {
+      setPriceTier("vip");
+    } else {
+      setPriceTier("retail");
+    }
+  }, [customer, pricing, setPriceTier]);
 
   const handleSelectProduct = useCallback(
     (product: Product) => {
@@ -100,20 +113,46 @@ export default function PosPage() {
 
   const canCheckout = cart.lines.length > 0;
 
-  // Counter-speed keyboard shortcuts: F2 charges, Esc clears.
-  useEffect(() => {
-    const handler = (event: KeyboardEvent) => {
-      if (event.key === "F2" && canCheckout && !paymentOpen && !completedSale) {
-        event.preventDefault();
-        setPaymentOpen(true);
-      }
-      if (event.key === "Escape" && !paymentOpen && !completedSale && cart.lines.length > 0) {
-        cart.clear();
-      }
-    };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [canCheckout, paymentOpen, completedSale, cart]);
+  // Counter-speed keyboard shortcuts (customizable in Settings → Keyboard
+  // Shortcuts) — payment/complete-sale, discount focus, print, new sale,
+  // and the two search boxes, plus Escape to close/clear.
+  const openPayment = useCallback(() => {
+    if (canCheckout && !paymentOpen && !completedSale) setPaymentOpen(true);
+  }, [canCheckout, paymentOpen, completedSale]);
+  useShortcutHandler("pos.openPayment", openPayment);
+  useShortcutHandler("pos.completeSale", openPayment);
+
+  const closePopup = useCallback(() => {
+    if (!paymentOpen && !completedSale && cart.lines.length > 0) cart.clear();
+  }, [paymentOpen, completedSale, cart]);
+  useShortcutHandler("pos.closePopup", closePopup);
+
+  const focusProductSearch = useCallback(() => {
+    document.getElementById("pos-product-search")?.focus();
+  }, []);
+  useShortcutHandler("pos.focusProductSearch", focusProductSearch);
+
+  const focusCustomerSearch = useCallback(() => {
+    document.getElementById("pos-customer-picker-trigger")?.click();
+  }, []);
+  useShortcutHandler("pos.focusCustomerSearch", focusCustomerSearch);
+
+  const focusDiscount = useCallback(() => {
+    document.getElementById("order-discount")?.focus();
+  }, []);
+  useShortcutHandler("pos.discount", focusDiscount);
+
+  const newSale = useCallback(() => {
+    setCompletedSale(null);
+    cart.clear();
+    setCustomer(null);
+  }, [cart]);
+  useShortcutHandler("pos.newSale", newSale);
+
+  const printReceipt = useCallback(() => {
+    if (completedSale) window.print();
+  }, [completedSale]);
+  useShortcutHandler("pos.print", printReceipt);
 
   return (
     <div className="flex h-[calc(100vh-8rem)] flex-col gap-4 lg:flex-row">
@@ -123,8 +162,12 @@ export default function PosPage() {
           <div className="w-full max-w-sm">
             <PosCustomerPicker selected={customer} onSelect={setCustomer} />
           </div>
-          <Badge variant={cart.priceTier === "wholesale" ? "info" : "secondary"}>
-            {cart.priceTier === "wholesale" ? t("wholesalePricing") : t("retailPricing")}
+          <Badge variant={cart.priceTier === "retail" ? "secondary" : "info"}>
+            {cart.priceTier === "wholesale"
+              ? t("wholesalePricing")
+              : cart.priceTier === "vip"
+                ? t("vipPricing")
+                : t("retailPricing")}
           </Badge>
         </div>
         <div className="min-h-0 flex-1">

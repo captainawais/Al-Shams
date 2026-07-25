@@ -10,5 +10,8 @@ router.register("products", views.ProductViewSet, basename="product")
 router.register("categories", views.CategoryViewSet, basename="category")
 router.register("brands", views.BrandViewSet, basename="brand")
 router.register("units", views.UnitViewSet, basename="unit")
+router.register(
+    "product-unit-conversions", views.ProductUnitConversionViewSet, basename="product-unit-conversion"
+)
 
 urlpatterns = [path("", include(router.urls))]

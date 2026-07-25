@@ -35,3 +35,6 @@ gunicorn~=23.0
 
 # Static file serving behind Nginx / in containers
 whitenoise~=6.9
+
+# XLSX export for reports (apps/reports/export.py) — pure-Python, no native deps
+openpyxl~=3.1

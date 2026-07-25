@@ -1,11 +1,10 @@
 /**
- * Client-side CSV export.
- *
- * CSV is used rather than a heavyweight XLSX dependency because Excel opens it
- * natively and it keeps the bundle small. When the backend gains a reporting
- * endpoint that streams real .xlsx / PDF files, swap the call site to download
- * from that URL — nothing else needs to change.
+ * Client-side CSV export, plus `downloadFromUrl` for server-streamed files
+ * (the report registry's `/reports/{key}/export/` endpoint returns real
+ * .xlsx/.csv files — see `apps/reports/export.py` on the backend).
  */
+
+import { httpClient } from "@/lib/api/client";
 
 /** A column definition describing how to project a row into a CSV cell. */
 export interface CsvColumn<T> {
@@ -52,4 +51,26 @@ export function downloadCsv<T>(filename: string, rows: T[], columns: CsvColumn<T
 
   // Release the object URL so the blob can be garbage collected.
   URL.revokeObjectURL(url);
+}
+
+/**
+ * Download a server-streamed file (report CSV/XLSX export) through the
+ * authenticated HTTP client — a plain `<a href>` can't attach the JWT header,
+ * so the file is fetched as a blob and saved via an object URL instead.
+ */
+export async function downloadFromUrl(url: string, fallbackFilename: string): Promise<void> {
+  const response = await httpClient.get(url, { responseType: "blob" });
+
+  const disposition: string | undefined = response.headers?.["content-disposition"];
+  const match = disposition?.match(/filename="?([^"]+)"?/);
+  const filename = match?.[1] ?? fallbackFilename;
+
+  const blobUrl = URL.createObjectURL(response.data as Blob);
+  const link = document.createElement("a");
+  link.href = blobUrl;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(blobUrl);
 }

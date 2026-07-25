@@ -10,6 +10,7 @@ import { UNITS } from "@/constants/units";
 import { cn } from "@/lib/utils/cn";
 import type { Product } from "@/features/products/types";
 import type { PriceTier } from "../types";
+import { priceFor } from "../hooks/use-cart";
 
 interface PosProductGridProps {
   products: Product[];
@@ -51,6 +52,7 @@ export function PosProductGrid({
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           ref={inputRef}
+          id="pos-product-search"
           autoFocus
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
@@ -80,7 +82,7 @@ export function PosProductGrid({
         {!loading && products.length > 0 && (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
             {products.map((product) => {
-              const price = priceTier === "wholesale" ? product.wholesale_price : product.retail_price;
+              const price = priceFor(product, priceTier, product.base_unit);
               const outOfStock = product.status === "out_of_stock";
               return (
                 <button

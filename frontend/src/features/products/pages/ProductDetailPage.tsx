@@ -16,8 +16,11 @@ import { paths } from "@/app/router/paths";
 import { productHooks } from "@/features/products/hooks";
 import { ProductFormDialog } from "@/features/products/components/ProductFormDialog";
 import { useStockMovements } from "@/features/inventory/hooks";
+import { useSettings } from "@/features/settings/hooks";
 import type { ProductInput, StockStatus } from "@/features/products/types";
 import type { MovementType, StockMovement } from "@/features/inventory/types";
+
+const DEFAULT_PRICING = { enable_wholesale_pricing: true, enable_vip_pricing: false };
 
 const STATUS_META: Record<StockStatus, { label: string; variant: "success" | "warning" | "destructive" }> = {
   in_stock: { label: "In Stock", variant: "success" },
@@ -50,6 +53,8 @@ export default function ProductDetailPage() {
   const updateMutation = productHooks.useUpdate();
   // Movement history for this product only — the inventory audit trail.
   const movements = useStockMovements({ page: 1, pageSize: 20, product_id: id });
+  const { data: settings } = useSettings();
+  const pricing = settings?.pricing ?? DEFAULT_PRICING;
 
   if (isLoading) return <FullScreenLoader label="Loading product…" />;
 
@@ -238,6 +243,7 @@ export default function ProductDetailPage() {
           mode="edit"
           initial={product}
           onSubmit={handleUpdate}
+          pricing={pricing}
         />
       )}
     </div>

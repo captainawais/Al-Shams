@@ -1,6 +1,7 @@
 {
   "wholesalePricing": "Wholesale pricing",
   "retailPricing": "Retail pricing",
+  "vipPricing": "VIP pricing",
   "searchPlaceholder": "Scan barcode or search product…  (Enter adds top match)",
   "noProductsFound": "No products found",
   "noProductsFoundDescription": "Try a different search term, or check the product catalog.",

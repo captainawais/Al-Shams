@@ -6,7 +6,11 @@ export const setupSchema = z.object({
   owner_name: z.string().optional(),
   phone: z.string().optional(),
   whatsapp: z.string().optional(),
-  email: z.string().email("Enter a valid email").optional().or(z.literal("")),
+  email: z.string().email("A valid email address is required"),
+  // Optional: verifying now requires a working mail server, which isn't
+  // configurable until after setup (Settings is a post-login screen) — so
+  // a blank code just skips verification rather than blocking setup.
+  otp_code: z.union([z.string().regex(/^\d{6}$/, "Enter the 6-digit code sent to your email"), z.literal("")]),
   address: z.string().optional(),
   language: z.enum(["en", "ur"]).default("en"),
   currency: z.string().min(3).max(3).default("PKR"),

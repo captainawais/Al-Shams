@@ -7,6 +7,7 @@ import { Separator } from "@/components/ui/separator";
 import { EmptyState } from "@/components/common/EmptyState";
 import { formatCurrency } from "@/lib/utils/format";
 import type { UnitType } from "@/constants/units";
+import { useEffectiveShortcuts } from "@/features/shortcuts/store";
 import { PosCartLineRow } from "./PosCartLineRow";
 import type { CartLine, CartTotals } from "../types";
 
@@ -55,6 +56,9 @@ export function PosCartPanel({
 }: PosCartPanelProps) {
   const { t } = useTranslation("pos");
   const isEmpty = lines.length === 0;
+  const shortcuts = useEffectiveShortcuts();
+  const payCombo = shortcuts.find((s) => s.action.id === "pos.openPayment")?.combo ?? "F3";
+  const closeCombo = shortcuts.find((s) => s.action.id === "pos.closePopup")?.combo ?? "Escape";
 
   return (
     <div className="flex h-full flex-col">
@@ -149,8 +153,9 @@ export function PosCartPanel({
           <CreditCard className="h-4 w-4" /> {t("charge", { amount: formatCurrency(totals.grandTotal) })}
         </Button>
         <p className="text-center text-[11px] text-muted-foreground">
-          {t("pressKey")} <kbd className="rounded border border-border bg-muted px-1">F2</kbd> {t("toCharge")} ·{" "}
-          <kbd className="rounded border border-border bg-muted px-1">Esc</kbd> {t("toClear")}
+          {t("pressKey")} <kbd className="rounded border border-border bg-muted px-1">{payCombo}</kbd>{" "}
+          {t("toCharge")} ·{" "}
+          <kbd className="rounded border border-border bg-muted px-1">{closeCombo}</kbd> {t("toClear")}
         </p>
       </div>
     </div>

@@ -186,3 +186,107 @@ def get_supplier_ledger(supplier: Supplier) -> dict:
         "total_credit": sum((e.credit for e in entries), ZERO),
         "entries": entries,
     }
+
+
+def _party_statement(entries_qs, *, start, end) -> dict:
+    """
+    Shared period-filtered statement logic for either ledger — a bank-statement
+    style view: the balance carried in from before `start`, only the entries
+    that fall inside `[start, end]`, and the balance carried out at `end`.
+
+    Distinct from `get_customer_ledger`/`get_supplier_ledger`'s "opening balance"
+    (which means the manually-entered OPENING-kind row) — this "opening" means
+    "whatever the running balance already was the moment this window began".
+    """
+    prior_entry = entries_qs.filter(date__date__lt=start).order_by("-date", "-id").first()
+    opening_balance = prior_entry.balance if prior_entry else ZERO
+
+    entries = list(entries_qs.filter(date__date__gte=start, date__date__lte=end).order_by("date", "id"))
+    closing_balance = entries[-1].balance if entries else opening_balance
+
+    return {
+        "opening_balance": opening_balance,
+        "closing_balance": closing_balance,
+        "total_debit": sum((e.debit for e in entries), ZERO),
+        "total_credit": sum((e.credit for e in entries), ZERO),
+        "entries": entries,
+    }
+
+
+@transaction.atomic
+def merge_customers(*, target: Customer, source: Customer, performed_by=None) -> Customer:
+    """
+    Merge `source` into `target`: every sale and ledger entry moves over, the
+    balances are summed, and `source` is deactivated (never hard-deleted, so
+    its history stays intact under its own row for audit purposes).
+
+    Deliberately does a local import of `apps.sales` rather than importing it
+    at module scope — `parties` otherwise never depends on `sales`/`purchases`
+    (see this module's docstring), and this one merge operation is the sole
+    exception, so it stays contained to avoid a real circular import.
+    """
+    if target.pk == source.pk:
+        raise BusinessRuleError("Cannot merge a customer into itself.", code="merge_same_customer")
+
+    from apps.sales.models import Sale
+
+    locked_target = Customer.all_objects.select_for_update().get(pk=target.pk)
+    locked_source = Customer.all_objects.select_for_update().get(pk=source.pk)
+
+    CustomerLedgerEntry.objects.filter(customer=locked_source).update(customer=locked_target)
+    Sale.objects.filter(customer=locked_source).update(customer=locked_target)
+
+    locked_target.outstanding_balance += locked_source.outstanding_balance
+    locked_target.save(update_fields=["outstanding_balance", "updated_at"])
+
+    locked_source.outstanding_balance = ZERO
+    locked_source.is_active = False
+    locked_source.save(update_fields=["outstanding_balance", "is_active", "updated_at"])
+
+    return locked_target
+
+
+def get_customer_summary(customer: Customer) -> dict:
+    """
+    Aggregate figures for the customer profile/analytics panel — computed
+    from `Sale`/ledger data that already exists, not a new tracked total.
+
+    Local import of `apps.sales` for the same reason as `merge_customers`.
+    """
+    from django.db.models import Avg, Count, Max, Sum
+
+    from apps.sales.models import Sale
+
+    sales = Sale.objects.filter(customer=customer)
+    aggregates = sales.aggregate(
+        total_purchases=Sum("grand_total"),
+        total_paid=Sum("paid_amount"),
+        invoice_count=Count("id"),
+        average_sale=Avg("grand_total"),
+        last_purchase_date=Max("date"),
+    )
+    last_payment = (
+        customer.ledger_entries.filter(kind=LedgerEntryKind.PAYMENT).order_by("-date").first()
+    )
+
+    return {
+        "total_purchases": aggregates["total_purchases"] or ZERO,
+        "total_paid": aggregates["total_paid"] or ZERO,
+        "invoice_count": aggregates["invoice_count"] or 0,
+        "average_sale": aggregates["average_sale"] or ZERO,
+        "last_purchase_date": aggregates["last_purchase_date"],
+        "last_payment_date": last_payment.date if last_payment else None,
+        "outstanding_balance": customer.outstanding_balance,
+    }
+
+
+def get_customer_statement(customer: Customer, start, end) -> dict:
+    """Period-filtered customer ledger — for a printable/exportable statement."""
+    statement = _party_statement(customer.ledger_entries.all(), start=start, end=end)
+    return {"party_id": customer.id, **statement}
+
+
+def get_supplier_statement(supplier: Supplier, start, end) -> dict:
+    """Period-filtered supplier ledger — for a printable/exportable statement."""
+    statement = _party_statement(supplier.ledger_entries.all(), start=start, end=end)
+    return {"party_id": supplier.id, **statement}

@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { queryKeys } from "@/lib/api/query-keys";
 import { settingsService } from "./settings.service";
-import type { BackupRecord, Settings } from "./types";
+import type { BackupRecord, ImportEntity, ImportResult, Settings } from "./types";
 
 const settingsKeys = {
   all: ["settings"] as const,
@@ -36,12 +37,34 @@ export function useUploadLogo() {
   return useMutation({
     mutationFn: (file: File) => settingsService.uploadLogo(file),
     onSuccess: (updated) => {
-      qc.setQueryData(settingsKeys.all, updated);
+      const { warning, ...settings } = updated;
+      qc.setQueryData(settingsKeys.all, settings);
       qc.invalidateQueries({ queryKey: ["branding"] });
       qc.invalidateQueries({ queryKey: ["receipt-profile"] });
-      toast.success("Logo updated.");
+      if (warning) {
+        toast.warning(warning);
+      } else {
+        toast.success("Logo updated.");
+      }
     },
     onError: () => toast.error("Could not upload the logo."),
+  });
+}
+
+/** Send a test email through whatever SMTP settings are currently saved. */
+export function useSendTestEmail() {
+  return useMutation({
+    mutationFn: (recipient: string) => settingsService.sendTestEmail(recipient),
+    onSuccess: () => toast.success("Test email sent — check the inbox."),
+    onError: () => toast.error("Could not send the test email. Check the SMTP settings."),
+  });
+}
+
+/** Read-only database diagnostics for Settings → About. */
+export function useDatabaseInfo() {
+  return useQuery({
+    queryKey: ["settings", "database-info"],
+    queryFn: () => settingsService.getDatabaseInfo(),
   });
 }
 
@@ -84,5 +107,33 @@ export function useRestoreBackup() {
       toast.success("Database restored successfully.");
     },
     onError: () => toast.error("Restore failed. Check the backend logs."),
+  });
+}
+
+/** Download the full business catalog (products, customers, etc.) as one Excel workbook. */
+export function useExportAllData() {
+  return useMutation({
+    mutationFn: () => settingsService.exportAllData(),
+    onSuccess: () => toast.success("Export started — check your downloads."),
+    onError: () => toast.error("Could not export data."),
+  });
+}
+
+/** Bulk-import products or customers from a CSV/Excel file matching the export's headers. */
+export function useImportData() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ entity, file }: { entity: ImportEntity; file: File }) =>
+      settingsService.importData(entity, file),
+    onSuccess: (result: ImportResult) => {
+      if (result.errors.length === 0) {
+        toast.success(`Imported ${result.created} of ${result.total} rows.`);
+      } else {
+        toast.warning(`Imported ${result.created} of ${result.total} rows — ${result.errors.length} row(s) had errors.`);
+      }
+      qc.invalidateQueries({ queryKey: queryKeys.products.all });
+      qc.invalidateQueries({ queryKey: queryKeys.customers.all });
+    },
+    onError: () => toast.error("Import failed. Check the file format."),
   });
 }

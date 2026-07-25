@@ -11,7 +11,10 @@ import { UNITS } from "@/constants/units";
 import { paths } from "@/app/router/paths";
 import { productHooks } from "@/features/products/hooks";
 import { ProductFormDialog } from "@/features/products/components/ProductFormDialog";
+import { useSettings } from "@/features/settings/hooks";
 import type { Product, ProductInput, StockStatus } from "@/features/products/types";
+
+const DEFAULT_PRICING = { enable_wholesale_pricing: true, enable_vip_pricing: false };
 
 const STATUS_META: Record<StockStatus, { label: string; variant: "success" | "warning" | "destructive" }> = {
   in_stock: { label: "In Stock", variant: "success" },
@@ -88,6 +91,8 @@ export default function ProductsPage() {
   const createMutation = productHooks.useCreate();
   const updateMutation = productHooks.useUpdate();
   const removeMutation = productHooks.useRemove();
+  const { data: settings } = useSettings();
+  const pricing = settings?.pricing ?? DEFAULT_PRICING;
 
   return (
     <CrudPage<Product, ProductInput>
@@ -125,7 +130,8 @@ export default function ProductsPage() {
           ))}
         </div>
       }
-      renderForm={(props) => <ProductFormDialog {...props} />}
+      renderForm={(props) => <ProductFormDialog {...props} pricing={pricing} />}
+      newShortcutId="inventory.newProduct"
     />
   );
 }

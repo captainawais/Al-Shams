@@ -118,7 +118,7 @@ class PosSaleRequestSerializer(serializers.Serializer):
     customer_id = serializers.PrimaryKeyRelatedField(
         queryset=Customer.objects.all(), source="customer", required=False, allow_null=True
     )
-    price_tier = serializers.ChoiceField(choices=["retail", "wholesale"], required=False)
+    price_tier = serializers.ChoiceField(choices=["retail", "wholesale", "vip"], required=False)
     lines = PosLineInputSerializer(many=True)
     order_discount = serializers.DecimalField(
         max_digits=14, decimal_places=2, min_value=Decimal("0"), default=Decimal("0")
@@ -141,6 +141,7 @@ class PosSaleResponseSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     invoice_no = serializers.CharField()
     customer_name = serializers.CharField()
+    lines = SaleLineSerializer(many=True, read_only=True)
     subtotal = serializers.DecimalField(max_digits=14, decimal_places=2)
     discount_total = serializers.DecimalField(max_digits=14, decimal_places=2)
     tax_amount = serializers.DecimalField(max_digits=14, decimal_places=2)

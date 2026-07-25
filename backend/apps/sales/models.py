@@ -17,6 +17,7 @@ from django.db import models
 from django.utils import timezone
 
 from apps.catalog.models import Product, UnitType
+from apps.company.models import Company
 from apps.core.models import BaseModel, TimeStampedModel
 from apps.parties.models import Customer
 
@@ -90,7 +91,8 @@ class Sale(BaseModel):
         if is_new and not self.invoice_no:
             # Starts past the mock's demo range so seeded and real invoices
             # never collide once the frontend points at the real backend.
-            self.invoice_no = f"INV-{30000 + self.id}"
+            prefix = Company.get_instance().invoice_prefix
+            self.invoice_no = f"{prefix}-{30000 + self.id}"
             super().save(update_fields=["invoice_no"])
 
 

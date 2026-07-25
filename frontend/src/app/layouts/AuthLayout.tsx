@@ -1,7 +1,7 @@
 import { Navigate, Outlet } from "react-router-dom";
-import { Sun } from "lucide-react";
 import { useAuth } from "@/features/auth/auth-provider";
 import { FullScreenLoader } from "@/components/common/FullScreenLoader";
+import { BrandLogo } from "@/components/common/BrandLogo";
 import { APP_TAGLINE, PRODUCT_NAME } from "@/constants/app";
 import { useBranding } from "@/lib/branding/useBranding";
 import { paths } from "@/app/router/paths";
@@ -35,13 +35,11 @@ export function AuthLayout() {
           }}
         />
         <div className="relative flex items-center gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-sidebar-accent text-sidebar-accent-foreground">
-            {branding?.logo_url ? (
-              <img src={branding.logo_url} alt="" className="h-full w-full object-cover" />
-            ) : (
-              <Sun className="h-6 w-6" />
-            )}
-          </div>
+          <BrandLogo
+            logoUrl={branding?.logo_thumbnail_url ?? branding?.logo_url}
+            name={brandName}
+            className="h-11 w-11 shrink-0 text-sidebar-accent-foreground"
+          />
           <div>
             <p className="text-lg font-semibold text-white">{brandName}</p>
             <p className="text-sm text-sidebar-foreground/70">{APP_TAGLINE}</p>

@@ -44,10 +44,15 @@ class CompanySerializer(serializers.Serializer):
                 "address": instance.address,
                 "city": instance.city,
                 "logo_url": instance.logo.url if instance.logo else None,
+                "logo_thumbnail_url": instance.logo_thumbnail.url if instance.logo_thumbnail else None,
                 "receipt_header": instance.receipt_header,
                 "receipt_footer": instance.receipt_footer,
                 "currency": instance.currency,
                 "locale": instance.locale,
+                "currency_symbol": instance.currency_symbol,
+                "currency_position": instance.currency_position,
+                "decimal_places": instance.decimal_places,
+                "thousands_separator": instance.thousands_separator,
             },
             "printer": {
                 "receipt_width": _width_to_enum(instance.printer_paper_width),
@@ -69,6 +74,29 @@ class CompanySerializer(serializers.Serializer):
                 "retention_count": instance.backup_retention_count,
                 "last_backup_at": instance.last_backup,
             },
+            "pricing": {
+                "enable_wholesale_pricing": instance.enable_wholesale_pricing,
+                "enable_vip_pricing": instance.enable_vip_pricing,
+            },
+            "numbering": {
+                "invoice_prefix": instance.invoice_prefix,
+                "purchase_prefix": instance.purchase_prefix,
+                "customer_prefix": instance.customer_prefix,
+                "supplier_prefix": instance.supplier_prefix,
+            },
+            "notifications": {
+                "toggles": instance.notification_toggles,
+            },
+            "email": {
+                "smtp_host": instance.smtp_host,
+                "smtp_port": instance.smtp_port,
+                "smtp_username": instance.smtp_username,
+                # Password is write-only — never echoed back. A blank string
+                # here just means "unchanged"; the frontend never displays it.
+                "smtp_password_set": bool(instance.smtp_password),
+                "smtp_use_tls": instance.smtp_use_tls,
+                "smtp_from_email": instance.smtp_from_email,
+            },
         }
 
     def update(self, instance: Company, validated_data: dict) -> Company:
@@ -77,6 +105,9 @@ class CompanySerializer(serializers.Serializer):
         printer = data.get("printer")
         preferences = data.get("preferences")
         backup = data.get("backup")
+        pricing = data.get("pricing")
+        numbering = data.get("numbering")
+        notifications = data.get("notifications")
 
         if company:
             instance.name = company.get("name", instance.name)
@@ -92,6 +123,12 @@ class CompanySerializer(serializers.Serializer):
             instance.receipt_footer = company.get("receipt_footer", instance.receipt_footer)
             instance.currency = company.get("currency", instance.currency)
             instance.locale = company.get("locale", instance.locale)
+            instance.currency_symbol = company.get("currency_symbol", instance.currency_symbol)
+            instance.currency_position = company.get("currency_position", instance.currency_position)
+            instance.decimal_places = company.get("decimal_places", instance.decimal_places)
+            instance.thousands_separator = company.get(
+                "thousands_separator", instance.thousands_separator
+            )
 
         if printer:
             if "receipt_width" in printer:
@@ -123,16 +160,63 @@ class CompanySerializer(serializers.Serializer):
                 "retention_count", instance.backup_retention_count
             )
 
+        if pricing:
+            instance.enable_wholesale_pricing = pricing.get(
+                "enable_wholesale_pricing", instance.enable_wholesale_pricing
+            )
+            instance.enable_vip_pricing = pricing.get(
+                "enable_vip_pricing", instance.enable_vip_pricing
+            )
+
+        if numbering:
+            instance.invoice_prefix = numbering.get("invoice_prefix", instance.invoice_prefix)
+            instance.purchase_prefix = numbering.get("purchase_prefix", instance.purchase_prefix)
+            instance.customer_prefix = numbering.get("customer_prefix", instance.customer_prefix)
+            instance.supplier_prefix = numbering.get("supplier_prefix", instance.supplier_prefix)
+
+        if notifications and "toggles" in notifications:
+            instance.notification_toggles = notifications["toggles"]
+
+        email = data.get("email")
+        if email:
+            instance.smtp_host = email.get("smtp_host", instance.smtp_host)
+            instance.smtp_port = email.get("smtp_port", instance.smtp_port)
+            instance.smtp_username = email.get("smtp_username", instance.smtp_username)
+            # Only overwrite the password if a non-blank one was actually sent —
+            # this is how the frontend can PATCH other email fields without
+            # having to re-enter (or re-transmit) a password it never sees back.
+            if email.get("smtp_password"):
+                instance.smtp_password = email["smtp_password"]
+            instance.smtp_use_tls = email.get("smtp_use_tls", instance.smtp_use_tls)
+            instance.smtp_from_email = email.get("smtp_from_email", instance.smtp_from_email)
+
         instance.save()
         return instance
 
 
+class TestEmailSerializer(serializers.Serializer):
+    """Write-only payload for /settings/email/test/."""
+
+    recipient = serializers.EmailField()
+
+
 class LogoUploadSerializer(serializers.Serializer):
-    """A dedicated endpoint for logo upload — multipart, unlike the JSON settings PATCH."""
+    """
+    A dedicated endpoint for logo upload — multipart, unlike the JSON settings
+    PATCH. Never rejects an upload for being non-square/low-res — `warning`
+    on the response just suggests a better one — and always (re)generates the
+    small derived thumbnail alongside the original.
+    """
 
     logo = serializers.ImageField()
 
     def update(self, instance: Company, validated_data: dict) -> Company:
-        instance.logo = validated_data["logo"]
-        instance.save(update_fields=["logo"])
+        from apps.company.images import build_logo_thumbnail, validate_logo_dimensions
+
+        logo_file = validated_data["logo"]
+        self.warning = validate_logo_dimensions(logo_file)
+
+        instance.logo = logo_file
+        instance.logo_thumbnail = build_logo_thumbnail(logo_file, name=logo_file.name)
+        instance.save(update_fields=["logo", "logo_thumbnail"])
         return instance

@@ -1,4 +1,4 @@
-import type { BaseEntity } from "@/types/common";
+import type { BaseEntity, ID } from "@/types/common";
 import type { UnitType } from "@/constants/units";
 import type { MockListParams } from "@/lib/api/mock-store";
 
@@ -10,6 +10,11 @@ export interface Category extends BaseEntity {
   /** Alternate spellings (Roman Urdu, Urdu) so search matches regardless of script. */
   aliases: string[];
   description: string | null;
+  /** Optional parent, for a simple two-level grouping. */
+  parent_id: ID | null;
+  parent_name: string | null;
+  /** Lower values display first; ties break alphabetically. */
+  sort_order: number;
   product_count: number;
 }
 
@@ -18,6 +23,8 @@ export interface CategoryInput {
   name_ur?: string;
   aliases?: string[];
   description?: string | null;
+  parent_id?: ID | null;
+  sort_order?: number;
 }
 
 /** Product brand / manufacturer (e.g. National, Dalda). */
@@ -28,6 +35,8 @@ export interface Brand extends BaseEntity {
   /** Alternate spellings (Roman Urdu, Urdu) so search matches regardless of script. */
   aliases: string[];
   description: string | null;
+  /** Lower values display first; ties break alphabetically. */
+  sort_order: number;
   product_count: number;
 }
 
@@ -36,6 +45,7 @@ export interface BrandInput {
   name_ur?: string;
   aliases?: string[];
   description?: string | null;
+  sort_order?: number;
 }
 
 /** A configurable unit of measure available when defining products. */

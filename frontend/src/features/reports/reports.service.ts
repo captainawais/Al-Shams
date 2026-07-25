@@ -13,4 +13,12 @@ export const reportsService = {
     if (env.useMocks) return buildReport(period);
     return apiGet<ReportData>(endpoints.reports.sales, { params: { period } });
   },
+
+  /** A registry report's rows (`apps/reports/registry.py`) for the given period. */
+  getRegistry(key: string, period: ReportPeriod): Promise<Record<string, unknown>[]> {
+    if (env.useMocks) return Promise.resolve([]);
+    return apiGet<{ results: Record<string, unknown>[] }>(endpoints.reports.registry(key), {
+      params: { period },
+    }).then((res) => res.results);
+  },
 };

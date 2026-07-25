@@ -9,7 +9,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.models import User
-from apps.setup.serializers import SetupInitializeSerializer
+from apps.setup.serializers import SetupInitializeSerializer, SetupRequestOtpSerializer
 
 
 class SetupStatusView(APIView):
@@ -19,6 +19,31 @@ class SetupStatusView(APIView):
 
     def get(self, request):
         return Response({"is_configured": User.objects.exists()})
+
+
+class SetupRequestOtpView(APIView):
+    """
+    POST /setup/request-otp/ — email a verification code for the Owner's
+    address before first-run activation completes.
+
+    Same one-time guard as `SetupInitializeView`: refuses once the
+    installation is already configured, so this can't be replayed against a
+    live install.
+    """
+
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        if User.objects.exists():
+            return Response(
+                {"detail": "This installation has already been configured."},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        serializer = SetupRequestOtpSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response({"status": "sent"})
 
 
 class SetupInitializeView(APIView):

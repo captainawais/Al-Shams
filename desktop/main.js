@@ -152,8 +152,18 @@ function findSystemPython() {
   });
 }
 
+// Written only after dependency installation fully succeeds. Checking for
+// this — rather than just `venvPython()` existing — matters because venv
+// creation is near-instant but installing dependencies can take minutes over
+// a slow connection; if that step is interrupted (network drop, closing the
+// app), the interpreter is already on disk, so a `python.exe`-only check
+// would treat setup as "done" on every later launch and never retry the
+// install, permanently failing at the migrate step instead with no way to
+// recover short of deleting the .venv folder by hand.
+const VENV_READY_MARKER = path.join(BACKEND_DIR, ".venv-ready");
+
 async function ensureVirtualEnvironment() {
-  if (fs.existsSync(venvPython())) {
+  if (fs.existsSync(VENV_READY_MARKER)) {
     return;
   }
 
@@ -166,6 +176,8 @@ async function ensureVirtualEnvironment() {
   sendProgress("Installing backend dependencies (this can take a few minutes)…");
   await run(venvPython(), ["-m", "pip", "install", "--upgrade", "pip"]);
   await run(venvPython(), ["-m", "pip", "install", "-r", "requirements/prod.txt"]);
+
+  fs.writeFileSync(VENV_READY_MARKER, new Date().toISOString());
 }
 
 // Default (recommended) database location — inside Electron's per-user app
@@ -186,18 +198,111 @@ function writeEnvFile(vars) {
   fs.writeFileSync(ENV_FILE, lines.filter((l) => l.trim() !== "").join("\n") + "\n");
 }
 
-/** True once either SQLite or PostgreSQL has been configured in backend/.env. */
+/**
+ * Best-effort check for "this SQLite file already has a fully-migrated
+ * schema" — used only to self-heal installs from before `SETUP_COMPLETE`
+ * existed, without needing to spawn Python just to ask. `sales_sale` is one
+ * of the last tables Django creates in dependency order (it depends on
+ * catalog/parties/company already existing), so its presence in the raw
+ * file bytes is strong evidence migrate ran to completion rather than
+ * being interrupted partway through — SQLite stores table/column
+ * definitions as literal, greppable SQL text in the file itself.
+ */
+function sqliteFileLooksFullyMigrated(sqlitePath) {
+  try {
+    if (!fs.existsSync(sqlitePath)) return false;
+    return fs.readFileSync(sqlitePath).includes("sales_sale");
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * True once a database has been configured in backend/.env and is actually
+ * usable. `SETUP_COMPLETE` (written after the first migrate genuinely
+ * succeeds — see `chooseSqliteMode()` / `setup:submit-credentials`) is the
+ * fast path: config presence alone isn't enough on its own, since that gets
+ * written *before* migrations run, so an interrupted first attempt would
+ * otherwise look "provisioned" on the next launch and retry-forever with no
+ * way back to this screen.
+ *
+ * But an install from *before* `SETUP_COMPLETE` existed has valid config
+ * and no flag at all — treating that as "not provisioned" would reopen the
+ * database setup screen on top of an already-working install (this
+ * regressed a real install this way once already: two windows — Database
+ * Setup and an already-signed-in-capable Login screen — visible at the
+ * same time). So a missing flag falls back to checking whether the
+ * database itself already looks fully migrated (SQLite) or simply trusts
+ * config presence (PostgreSQL, matching this function's original,
+ * long-standing behavior) — and self-heals by writing the flag once
+ * confirmed, so this fallback only ever runs once per install.
+ */
 function isDatabaseProvisioned() {
   if (!fs.existsSync(ENV_FILE)) return false;
   const contents = fs.readFileSync(ENV_FILE, "utf-8");
   const usesSqlite = /^USE_SQLITE=True/im.test(contents);
-  if (usesSqlite) return /^SQLITE_DB_PATH=.+/m.test(contents);
-  return /^DATABASE_URL=postgres/m.test(contents);
+  const configured = usesSqlite
+    ? /^SQLITE_DB_PATH=.+/m.test(contents)
+    : /^DATABASE_URL=postgres/m.test(contents);
+  if (!configured) return false;
+
+  if (/^SETUP_COMPLETE=True/im.test(contents)) return true;
+
+  if (usesSqlite) {
+    const pathMatch = contents.match(/^SQLITE_DB_PATH=(.+)$/m);
+    const sqlitePath = pathMatch ? pathMatch[1].trim() : null;
+    if (sqlitePath && sqliteFileLooksFullyMigrated(sqlitePath)) {
+      writeEnvFile({ SETUP_COMPLETE: "True" });
+      return true;
+    }
+    return false;
+  }
+
+  return true;
 }
 
-/** SQLite mode: no PostgreSQL, no admin credentials — just pick the file location and migrate. */
+/**
+ * SQLite mode: no PostgreSQL, no admin credentials — just pick the file
+ * location and migrate.
+ *
+ * A file can already exist at `SQLITE_DB_PATH` from a previous install —
+ * the standard location lives in `%APPDATA%`, which uninstalling the app
+ * never touches (see INSTALLATION.md's "Uninstalling does not delete your
+ * data"). Previously this function never checked for that: it just ran
+ * migrate against whatever was already there, which is a no-op on an
+ * already-migrated file — so "Create a New Database" silently reconnected
+ * to old data instead of actually starting fresh, indistinguishable from
+ * "Connect to an existing database." "New" has to actually mean new: if a
+ * database is already there, this now confirms before erasing it, so the
+ * common (first-ever-launch) case is completely unaffected — no dialog, no
+ * added friction — and only a genuine reinstall-over-old-data case pauses
+ * to ask, with "Connect to an existing database" pointed out as the escape
+ * hatch for anyone who actually wants to keep it.
+ */
 async function chooseSqliteMode() {
   fs.mkdirSync(path.dirname(SQLITE_DB_PATH), { recursive: true });
+
+  if (fs.existsSync(SQLITE_DB_PATH)) {
+    const confirmation = await dialog.showMessageBox(bootstrapWindow, {
+      type: "warning",
+      buttons: ["Cancel", "Erase and Create New"],
+      defaultId: 0,
+      cancelId: 0,
+      title: "Existing database found",
+      message: "A database already exists on this computer from a previous installation.",
+      detail:
+        "Creating a new database will permanently erase it and everything in it. " +
+        'If you want to keep that data instead, go back and choose "Connect to an ' +
+        'existing database" and select this file.',
+    });
+    if (confirmation.response !== 1) {
+      const cancelled = new Error("Cancelled — the existing database was left untouched.");
+      cancelled.userCancelled = true;
+      throw cancelled;
+    }
+    fs.unlinkSync(SQLITE_DB_PATH);
+  }
+
   writeEnvFile({
     USE_SQLITE: "True",
     SQLITE_DB_PATH: SQLITE_DB_PATH.replace(/\\/g, "/"),
@@ -206,6 +311,31 @@ async function chooseSqliteMode() {
     writeEnvFile({ DJANGO_SECRET_KEY: require("node:crypto").randomBytes(40).toString("base64url") });
   }
   await runMigrations();
+  writeEnvFile({ SETUP_COMPLETE: "True" });
+}
+
+/**
+ * "Connect to an existing database" for SQLite: bring your own `.sqlite3`
+ * file (copied from an old PC, a manual backup, etc.) instead of starting
+ * blank. Reuses `restore_db` — for SQLite that command is just a plain file
+ * copy into the managed location — so this is the exact same, already-tested
+ * mechanism Settings → Backup's restore uses, just invoked before the
+ * database is configured yet rather than against an already-running app.
+ */
+async function useExistingSqliteFile(sourcePath) {
+  fs.mkdirSync(path.dirname(SQLITE_DB_PATH), { recursive: true });
+  writeEnvFile({
+    USE_SQLITE: "True",
+    SQLITE_DB_PATH: SQLITE_DB_PATH.replace(/\\/g, "/"),
+  });
+  if (!/^DJANGO_SECRET_KEY=/m.test(fs.existsSync(ENV_FILE) ? fs.readFileSync(ENV_FILE, "utf-8") : "")) {
+    writeEnvFile({ DJANGO_SECRET_KEY: require("node:crypto").randomBytes(40).toString("base64url") });
+  }
+  sendProgress("Copying your existing database…");
+  const env = { ...process.env, DJANGO_SETTINGS_MODULE };
+  await run(venvPython(), ["manage.py", "restore_db", sourcePath, "--yes"], { env });
+  await runMigrations();
+  writeEnvFile({ SETUP_COMPLETE: "True" });
 }
 
 async function runBootstrapDb(credentials) {
@@ -342,10 +472,23 @@ function sanitizeForCustomer(error) {
 ipcMain.handle("setup:submit-credentials", async (_event, credentials) => {
   try {
     await runBootstrapDb(credentials);
+    // "Connect to an existing database": bootstrap_db already leaves an
+    // already-populated database's data untouched (it only ever creates the
+    // role/database if missing, and rotates the role's password to match —
+    // see bootstrap_db.py). A backup *file* is a separate, optional case on
+    // top of that — moving data from a portable .dump rather than a live
+    // server the customer is already pointed at — so it only runs when one
+    // was actually chosen.
+    if (credentials.restoreFile) {
+      sendProgress("Restoring your existing database…");
+      const env = { ...process.env, DJANGO_SETTINGS_MODULE };
+      await run(venvPython(), ["manage.py", "restore_db", credentials.restoreFile, "--yes"], { env });
+    }
     await runMigrations();
+    writeEnvFile({ SETUP_COMPLETE: "True" });
     return { ok: true };
   } catch (error) {
-    return { ok: false, message: sanitizeForCustomer(error) };
+    return { ok: false, message: `${sanitizeForCustomer(error)}\n\nLog file: ${LOG_FILE}` };
   }
 });
 
@@ -354,8 +497,95 @@ ipcMain.handle("setup:choose-sqlite", async () => {
     await chooseSqliteMode();
     return { ok: true };
   } catch (error) {
+    if (error.userCancelled) return { cancelled: true };
     logTechnicalError("database_setup_failed", error);
-    return { ok: false, message: friendlyMessage("migration_failed") };
+    return { ok: false, message: `${friendlyMessage("migration_failed")}\n\nLog file: ${LOG_FILE}` };
+  }
+});
+
+ipcMain.handle("setup:use-existing-sqlite", async (_event, sourcePath) => {
+  try {
+    await useExistingSqliteFile(sourcePath);
+    return { ok: true };
+  } catch (error) {
+    logTechnicalError("database_setup_failed", error);
+    return { ok: false, message: `${friendlyMessage("migration_failed")}\n\nLog file: ${LOG_FILE}` };
+  }
+});
+
+/** kind: "sqlite" for a raw .sqlite3 file, "dump" for a backup_db-produced PostgreSQL archive. */
+ipcMain.handle("setup:browse-database-file", async (event, kind) => {
+  const owner = BrowserWindow.fromWebContents(event.sender) || bootstrapWindow;
+  const filters =
+    kind === "dump"
+      ? [{ name: "Database backup", extensions: ["dump", "sql", "backup"] }]
+      : [{ name: "SQLite database", extensions: ["sqlite3", "db", "sqlite"] }];
+  const result = await dialog.showOpenDialog(owner, {
+    properties: ["openFile"],
+    filters: [...filters, { name: "All files", extensions: ["*"] }],
+  });
+  if (result.canceled || result.filePaths.length === 0) return { cancelled: true };
+  return { path: result.filePaths[0] };
+});
+
+/**
+ * "Restore a database file" from the sign-in screen — for an *already*
+ * set-up install that wants to bring in a different/older database (e.g.
+ * moving data from another PC, or rolling back after a mistake), without
+ * requiring a sign-in first. This is safe on a single-user local desktop
+ * app: whoever can launch the application already has full filesystem
+ * access to the database file itself, so the app's own login is not the
+ * real security boundary here — the confirmation dialog below is the
+ * actual safeguard against an accidental click.
+ */
+ipcMain.handle("app:restore-database", async () => {
+  const usesSqlite = /^USE_SQLITE=True/im.test(fs.existsSync(ENV_FILE) ? fs.readFileSync(ENV_FILE, "utf-8") : "");
+
+  const confirmation = await dialog.showMessageBox(mainWindow, {
+    type: "warning",
+    buttons: ["Cancel", "Restore"],
+    defaultId: 0,
+    cancelId: 0,
+    title: "Restore a database file",
+    message: "This replaces ALL current data with the selected file. This cannot be undone.",
+    detail: "Make sure you have a backup of your current data first if you're unsure.",
+  });
+  if (confirmation.response !== 1) return { cancelled: true };
+
+  const filters = usesSqlite
+    ? [{ name: "SQLite database", extensions: ["sqlite3", "db", "sqlite"] }]
+    : [{ name: "Database backup", extensions: ["dump", "sql", "backup"] }];
+  const picked = await dialog.showOpenDialog(mainWindow, {
+    properties: ["openFile"],
+    filters: [...filters, { name: "All files", extensions: ["*"] }],
+  });
+  if (picked.canceled || picked.filePaths.length === 0) return { cancelled: true };
+  const filePath = picked.filePaths[0];
+
+  try {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send("restore:progress", "Restoring your database…");
+    }
+    if (backendProcess) {
+      backendProcess.kill();
+      backendProcess = null;
+    }
+    const env = { ...process.env, DJANGO_SETTINGS_MODULE };
+    await run(venvPython(), ["manage.py", "restore_db", filePath, "--yes"], { env });
+    await runMigrations();
+    await startDjangoServer();
+    return { ok: true };
+  } catch (error) {
+    logTechnicalError("database_setup_failed", error);
+    // Best effort: leave the app usable even though the restore failed,
+    // rather than stranding the customer with no backend running at all.
+    try {
+      await startDjangoServer();
+    } catch {
+      // If it still won't start, the customer needs to restart the app —
+      // the error message below already tells them to check the log.
+    }
+    return { ok: false, message: `${sanitizeForCustomer(error)}\n\nLog file: ${LOG_FILE}` };
   }
 });
 
@@ -398,7 +628,27 @@ async function boot() {
   }
 }
 
-app.whenReady().then(boot);
+// A second launch (double-clicking the shortcut twice, or launching while
+// already running) would otherwise spin up a fully independent process —
+// its own bootstrap/Django/window sequence, racing the first instance for
+// the same SQLite file and the same 127.0.0.1:8000 port. That's a second,
+// separate way "two screens visible at once" could happen, on top of
+// whatever else is going on in a given boot — so this is a hard guarantee,
+// not just a fix for one specific cause. Only the first instance actually
+// runs `boot()`; any later launch attempt just focuses the first one.
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on("second-instance", () => {
+    const existing = mainWindow || bootstrapWindow;
+    if (existing && !existing.isDestroyed()) {
+      if (existing.isMinimized()) existing.restore();
+      existing.focus();
+    }
+  });
+  app.whenReady().then(boot);
+}
 
 // The bootstrap window is intentionally closed mid-startup once database
 // setup succeeds (see `boot()`), *before* the main window opens — without

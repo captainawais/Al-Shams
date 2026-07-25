@@ -8,11 +8,13 @@ import { DashboardLayout } from "@/app/layouts/DashboardLayout";
 import { AuthLayout } from "@/app/layouts/AuthLayout";
 import { PageLoader } from "@/components/common/PageLoader";
 import { useDocumentTitle } from "@/lib/branding/useDocumentTitle";
+import { ShortcutProvider } from "@/features/shortcuts/ShortcutProvider";
 
 // Real, code-split feature pages.
 const SetupWizardPage = lazy(() => import("@/features/setup/pages/SetupWizardPage"));
 const LoginPage = lazy(() => import("@/features/auth/pages/LoginPage"));
 const ForgotPasswordPage = lazy(() => import("@/features/auth/pages/ForgotPasswordPage"));
+const ForgotUsernamePage = lazy(() => import("@/features/auth/pages/ForgotUsernamePage"));
 const ResetPasswordPage = lazy(() => import("@/features/auth/pages/ResetPasswordPage"));
 const DashboardPage = lazy(() => import("@/features/dashboard/pages/DashboardPage"));
 const ProductsPage = lazy(() => import("@/features/products/pages/ProductsPage"));
@@ -42,6 +44,8 @@ const ReportsPage = lazy(() => import("@/features/reports/pages/ReportsPage"));
 const UsersPage = lazy(() => import("@/features/users/pages/UsersPage"));
 const RolesPage = lazy(() => import("@/features/users/pages/RolesPage"));
 const SettingsPage = lazy(() => import("@/features/settings/pages/SettingsPage"));
+const InvoiceDesignerListPage = lazy(() => import("@/features/invoice-designer/pages/InvoiceDesignerListPage"));
+const InvoiceDesignerEditPage = lazy(() => import("@/features/invoice-designer/pages/InvoiceDesignerEditPage"));
 const NotificationsPage = lazy(() => import("@/features/activity/pages/NotificationsPage"));
 const ActivityLogsPage = lazy(() => import("@/features/activity/pages/ActivityLogsPage"));
 const NotFoundPage = lazy(() => import("@/features/misc/pages/NotFoundPage"));
@@ -64,6 +68,7 @@ export function AppRouter() {
 
   return (
     <Router>
+      <ShortcutProvider>
       <Suspense fallback={<PageLoader />}>
         <Routes>
           {/* First-run wizard gate wraps everything else */}
@@ -74,6 +79,7 @@ export function AppRouter() {
             <Route element={<AuthLayout />}>
               <Route path={paths.login} element={<LoginPage />} />
               <Route path={paths.forgotPassword} element={<ForgotPasswordPage />} />
+              <Route path={paths.forgotUsername} element={<ForgotUsernamePage />} />
               <Route path={paths.resetPassword} element={<ResetPasswordPage />} />
             </Route>
 
@@ -140,6 +146,8 @@ export function AppRouter() {
               </Route>
               <Route element={<ProtectedRoute permission={PERMISSIONS.SETTINGS_MANAGE} />}>
                 <Route path={paths.settings} element={<SettingsPage />} />
+                <Route path={paths.invoiceDesigner} element={<InvoiceDesignerListPage />} />
+                <Route path={paths.invoiceDesignerEdit()} element={<InvoiceDesignerEditPage />} />
               </Route>
               </Route>
             </Route>
@@ -149,6 +157,7 @@ export function AppRouter() {
           </Route>
         </Routes>
       </Suspense>
+      </ShortcutProvider>
     </Router>
   );
 }

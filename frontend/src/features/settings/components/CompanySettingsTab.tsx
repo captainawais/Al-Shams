@@ -2,8 +2,9 @@ import { useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Save, Upload } from "lucide-react";
+import { Save } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { BrandLogo } from "@/components/common/BrandLogo";
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -104,13 +105,11 @@ export function CompanySettingsTab({ company }: { company: CompanyProfile }) {
           </CardHeader>
           <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="flex items-center gap-4 sm:col-span-2">
-              <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-dashed border-border bg-muted">
-                {company.logo_url ? (
-                  <img src={company.logo_url} alt="Business logo" className="h-full w-full object-cover" />
-                ) : (
-                  <Upload className="h-5 w-5 text-muted-foreground" />
-                )}
-              </div>
+              <BrandLogo
+                logoUrl={company.logo_thumbnail_url ?? company.logo_url}
+                name={company.name}
+                className="h-16 w-16 shrink-0 border border-dashed border-border"
+              />
               <div className="space-y-1">
                 <p className="text-sm font-medium text-foreground">Business logo</p>
                 <input

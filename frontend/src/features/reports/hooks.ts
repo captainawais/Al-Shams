@@ -13,3 +13,12 @@ export function useReport(period: ReportPeriod) {
     placeholderData: keepPreviousData,
   });
 }
+
+/** Rows for one report-registry entry (see `registry-reports.ts`) at a period. */
+export function useRegistryReport(key: string, period: ReportPeriod) {
+  return useQuery({
+    queryKey: ["reports", "registry", key, period],
+    queryFn: () => reportsService.getRegistry(key, period),
+    placeholderData: keepPreviousData,
+  });
+}

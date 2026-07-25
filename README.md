@@ -8,15 +8,21 @@ Every business's own name, logo, and contact details are configured once
 during first-run setup and shown everywhere — the software product's own
 identity only ever appears in **Settings → About**.
 
-> **Status: Version 1.0.2 — Commercial Production Ready.** Frontend, backend,
+> **Status: Version 1.0.5 — Commercial Production Ready.** Frontend, backend,
 > database, desktop application, and documentation are complete. The desktop
-> app now defaults to a zero-configuration **SQLite** database (no
-> installation, no setup, works out of the box) with **PostgreSQL** available
-> as an advanced opt-in mode for larger, multi-computer setups. See
-> [CHANGELOG.md](CHANGELOG.md) for what shipped in this release,
-> [FINAL_ACCEPTANCE_REPORT.md](FINAL_ACCEPTANCE_REPORT.md) for the acceptance
-> test record, and [PROJECT_HANDOVER.md](PROJECT_HANDOVER.md) for the full
-> handover.
+> app defaults to a zero-configuration **SQLite** database (no installation,
+> no setup, works out of the box) with **PostgreSQL** available as an
+> advanced opt-in mode for larger, multi-computer setups. This release adds
+> mandatory OTP-verified Owner email during setup, Forgot Username and
+> email-change flows, configurable outbound SMTP so recovery mail actually
+> reaches a real inbox, a Purchase Return creation workflow with
+> over-return validation, a customer module slice (tags, blacklist, merge,
+> quick-add, profile analytics), a logo management system with validation
+> and fallback, SKU/name auto-fill, and a universal Export-All-Data /
+> bulk-import feature. See [CHANGELOG.md](CHANGELOG.md) for what shipped in
+> this release, [FINAL_ACCEPTANCE_REPORT.md](FINAL_ACCEPTANCE_REPORT.md) for
+> the acceptance test record, and [PROJECT_HANDOVER.md](PROJECT_HANDOVER.md)
+> for the full handover.
 
 ---
 
@@ -41,11 +47,11 @@ can run entirely offline on a customer's own computer.
 | --- | --- |
 | Overview | Dashboard (KPIs, sales/purchase trend, low-stock alerts) |
 | Selling | Point of Sale (barcode + keyboard entry, bag/kg/gram units, split payments, credit, receipt printing), Sales, Sales Returns |
-| Buying | Purchases (stock-in receipts), Purchase Returns |
-| Catalog | Products, Categories, Brands, Units — English, Urdu, and Roman Urdu names/search |
+| Buying | Purchases (immediate receipt or save-as-draft → receive later), Purchase Returns |
+| Catalog | Products (barcode, alternate units, expiry/batch, default supplier), Categories (parent/sort order), Brands, Units — English, Urdu, and Roman Urdu names/search |
 | Inventory | Stock (bag + loose-kg positions), Movements, Adjustments, Warehouses |
-| Parties | Customers (walk-in & regular, credit limits, ledger), Suppliers (ledger, payables) |
-| Finance | Cash Book, Expenses, Income, Reports (sales, purchases, inventory valuation, P&L) |
+| Parties | Customers (walk-in & regular, credit limits, ledger, statement export), Suppliers (ledger, payables, statement export) |
+| Finance | Cash Book, Expenses, Income, Reports (~20 report types incl. sales, purchases, inventory valuation, P&L, top customers, tax/discount summaries, stock aging — CSV/Excel export) |
 | Admin | Users, Roles & Permissions, Activity & Audit logs, Notifications, Company Settings, Backups |
 | Onboarding | First-Run Setup Wizard (business profile, printer/receipt settings, admin account) |
 
@@ -55,10 +61,11 @@ can run entirely offline on a customer's own computer.
   standard bag weight. Stock is tracked internally in kilograms and displayed
   the way a shopkeeper thinks (bags + loose kg); the POS sells in any of the
   three units from the same product.
-- **Negative stock is refused, not silently allowed.** Sales and transfer-out
-  movements are blocked at the database layer if they would take a product
-  below zero; purchases and returns are not restricted, since goods are always
-  flowing back in.
+- **Negative stock is refused by default, configurably.** Sales,
+  transfer-out, and purchase-return movements are blocked if they would take
+  a product below zero, unless **Settings → Business Rules → Warn on
+  negative stock** is turned off; purchases and sale returns are never
+  restricted, since goods are always flowing back in.
 - **The server owns the money.** Every total shown while editing is a live
   preview computed on the client; the backend independently recomputes line
   discounts, order discounts, and tax and stores the authoritative figures —

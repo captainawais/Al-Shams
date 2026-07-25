@@ -11,7 +11,7 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
 
-from apps.core.views import about_software, health_check
+from apps.core.views import DatabaseInfoView, DataExportView, DataImportView, about_software, health_check
 
 api_v1 = [
     path("auth/", include("apps.accounts.urls")),
@@ -27,7 +27,11 @@ api_v1 = [
     path("", include("apps.company.urls")),
     path("", include("apps.activity.urls")),
     path("", include("apps.setup.urls")),
+    path("", include("apps.invoice_templates.urls")),
     path("about/", about_software, name="about-software"),
+    path("settings/database-info/", DatabaseInfoView.as_view(), name="database-info"),
+    path("settings/data/export/", DataExportView.as_view(), name="data-export"),
+    path("settings/data/import/<str:entity>/", DataImportView.as_view(), name="data-import"),
 ]
 
 urlpatterns = [

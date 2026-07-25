@@ -7,8 +7,13 @@ import { env } from "@/config/env";
 export interface Branding {
   name: string;
   logo_url: string | null;
+  logo_thumbnail_url: string | null;
   currency: string;
   locale: string;
+  currency_symbol: string;
+  currency_position: "before" | "after";
+  decimal_places: number;
+  thousands_separator: string;
 }
 
 /**

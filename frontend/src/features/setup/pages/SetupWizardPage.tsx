@@ -3,7 +3,7 @@ import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { Building2, Loader2, Upload } from "lucide-react";
+import { Building2, Loader2, MailCheck, Send, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,11 +27,16 @@ export default function SetupWizardPage() {
   const queryClient = useQueryClient();
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
+  const [otpSent, setOtpSent] = useState(false);
+  const [sendingOtp, setSendingOtp] = useState(false);
+  const [otpError, setOtpError] = useState<string | null>(null);
 
   const {
     register,
     handleSubmit,
     control,
+    watch,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<SetupFormValues>({
     resolver: zodResolver(setupSchema),
@@ -49,6 +54,29 @@ export default function SetupWizardPage() {
     setLogoPreview(file ? URL.createObjectURL(file) : null);
   };
 
+  const emailValue = watch("email");
+  const emailIsValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailValue ?? "");
+
+  const sendCode = async () => {
+    if (!emailIsValid) return;
+    setSendingOtp(true);
+    setOtpError(null);
+    try {
+      await setupService.requestOtp(emailValue);
+      setOtpSent(true);
+      toast.success("Verification code sent — check the inbox.");
+    } catch (error) {
+      setOtpError(error instanceof ApiError ? error.message : "Could not send the verification code.");
+    } finally {
+      setSendingOtp(false);
+    }
+  };
+
+  const finishWithoutVerifying = () => {
+    setValue("otp_code", "");
+    void handleSubmit(onSubmit)();
+  };
+
   const onSubmit = async (values: SetupFormValues) => {
     try {
       await setupService.initialize({
@@ -58,6 +86,7 @@ export default function SetupWizardPage() {
         phone: values.phone,
         whatsapp: values.whatsapp,
         email: values.email,
+        otp_code: values.otp_code,
         address: values.address,
         logo: logoFile,
         language: values.language,
@@ -75,7 +104,7 @@ export default function SetupWizardPage() {
       navigate(paths.login, { replace: true });
     } catch (error) {
       if (error instanceof ApiError) {
-        toast.error(error.message);
+        toast.error(error.fieldErrors.otp_code?.[0] ?? error.message);
       } else {
         toast.error("Something went wrong while setting up the application.");
       }
@@ -105,7 +134,7 @@ export default function SetupWizardPage() {
           <div className="flex items-center gap-4">
             <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-dashed border-border bg-muted">
               {logoPreview ? (
-                <img src={logoPreview} alt="Logo preview" className="h-full w-full object-cover" />
+                <img src={logoPreview} alt="Logo preview" className="h-full w-full object-contain" />
               ) : (
                 <Upload className="h-5 w-5 text-muted-foreground" />
               )}
@@ -141,11 +170,58 @@ export default function SetupWizardPage() {
               <Input id="whatsapp" {...register("whatsapp")} />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input id="email" type="email" {...register("email")} />
+              <Label htmlFor="email">Owner Email (required)</Label>
+              <div className="flex gap-2">
+                <Input id="email" type="email" autoComplete="email" {...register("email")} />
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="shrink-0"
+                  disabled={!emailIsValid || sendingOtp}
+                  onClick={sendCode}
+                >
+                  {sendingOtp ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                  {otpSent ? "Resend code" : "Send code"}
+                </Button>
+              </div>
               {errors.email && <p className="text-xs text-destructive">{errors.email.message}</p>}
+              {otpError && <p className="text-xs text-destructive">{otpError}</p>}
             </div>
           </div>
+
+          {otpSent && (
+            <div className="space-y-2 rounded-md border border-success/30 bg-success/5 p-3">
+              <Label htmlFor="otp_code" className="flex items-center gap-1.5">
+                <MailCheck className="h-4 w-4 text-success" /> Verification code
+              </Label>
+              <Input
+                id="otp_code"
+                inputMode="numeric"
+                maxLength={6}
+                placeholder="6-digit code"
+                className="max-w-[10rem] tracking-widest"
+                {...register("otp_code")}
+              />
+              <p className="text-xs text-muted-foreground">
+                Enter the code sent to {emailValue}.
+              </p>
+              {errors.otp_code && <p className="text-xs text-destructive">{errors.otp_code.message}</p>}
+              <p className="text-xs text-muted-foreground">
+                Not receiving it? Outbound email needs to be configured (Settings → Email) before
+                it can be delivered, and Settings is only reachable after signing in — so this is a
+                chicken-and-egg step for a brand new install with no mail server set up yet.{" "}
+                <button
+                  type="button"
+                  onClick={finishWithoutVerifying}
+                  disabled={isSubmitting}
+                  className="font-medium text-primary underline hover:no-underline"
+                >
+                  Finish setup without verifying
+                </button>{" "}
+                — you can verify this address any time later from Settings → My Account.
+              </p>
+            </div>
+          )}
 
           <div className="space-y-2">
             <Label htmlFor="address">Address</Label>
@@ -257,10 +333,16 @@ export default function SetupWizardPage() {
           </div>
         </section>
 
-        <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>
+        <Button type="submit" size="lg" className="w-full" disabled={isSubmitting || !otpSent}>
           {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
           Finish Setup
         </Button>
+        {!otpSent && (
+          <p className="text-center text-xs text-muted-foreground">
+            Send a code to your email above to finish setup — or use "Finish setup without
+            verifying" once the code field appears if it doesn't arrive.
+          </p>
+        )}
       </form>
     </div>
   );

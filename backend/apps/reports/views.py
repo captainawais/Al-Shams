@@ -5,14 +5,17 @@ from __future__ import annotations
 from decimal import Decimal
 
 from django.db.models import Count, Sum
-from django.db.models.functions import TruncDate
+from django.http import HttpResponse
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from apps.accounts.constants import Permission
 from apps.core.permissions import HasPermission
-from apps.sales.models import Sale
+from apps.reports import services
+from apps.reports.export import build_csv, build_xlsx
+from apps.reports.period import PERIODS, resolve_period
+from apps.reports.registry import REPORTS
 
 
 class ReportsViewSet(viewsets.ViewSet):
@@ -23,20 +26,23 @@ class ReportsViewSet(viewsets.ViewSet):
 
     @action(detail=False, methods=["get"])
     def sales(self, request):
-        """Sales report — summary by date."""
-        sales = (
-            Sale.objects.filter(status="completed")
-            .annotate(day=TruncDate("date"))
-            .values("day")
-            .annotate(
-                total_amount=Sum("grand_total"),
-                count=Count("id"),
-                paid=Sum("paid_amount"),
-                balance=Sum("balance_due"),
-            )
-            .order_by("day")
-        )
-        return Response({"results": list(sales)})
+        """
+        The unified report payload the frontend's `ReportData` type expects —
+        `?period=today|week|month|quarter|year` (default `month`).
+        """
+        period = request.query_params.get("period", "month")
+        if period not in PERIODS:
+            period = "month"
+        start, end = resolve_period(period)
+
+        return Response({
+            "summary": services.summary(start, end),
+            "trend": services.trend(start, end),
+            "categories": services.categories_breakdown(start, end),
+            "top_products": services.top_products(start, end),
+            "slow_products": services.slow_products(start, end),
+            "profit_loss": services.profit_loss(start, end),
+        })
 
     @action(detail=False, methods=["get"])
     def purchases(self, request):
@@ -67,22 +73,62 @@ class ReportsViewSet(viewsets.ViewSet):
 
         return Response({"results": results})
 
-    @action(detail=False, methods=["get"])
+    @action(detail=False, methods=["get"], url_path="profit_loss")
     def profit_loss(self, request):
-        """Profit & loss statement."""
-        from apps.accounting.models import Expense, Income
+        """Profit & loss statement — accepts the same `?period=` as `sales/`."""
+        period = request.query_params.get("period", "month")
+        if period not in PERIODS:
+            period = "month"
+        start, end = resolve_period(period)
+        return Response(services.profit_loss(start, end))
 
-        sales_total = Sale.objects.filter(status="completed").aggregate(
-            total=Sum("grand_total")
-        )["total"] or Decimal("0")
+    def retrieve(self, request, pk: str | None = None):
+        """
+        Generic dispatch for any registered tabular report —
+        `GET /reports/{key}/?period=...` — see `registry.py`.
+        """
+        spec = REPORTS.get(pk)
+        if not spec:
+            return Response({"detail": f"Unknown report: {pk}", "code": "not_found"}, status=404)
 
-        expenses = Expense.objects.aggregate(total=Sum("amount"))["total"] or Decimal("0")
-        income = Income.objects.aggregate(total=Sum("amount"))["total"] or Decimal("0")
+        period = request.query_params.get("period", "month")
+        if period not in PERIODS:
+            period = "month"
+        start, end = resolve_period(period)
+        return Response({"results": spec.service_fn(start, end)})
 
-        return Response({
-            "revenue": sales_total,
-            "expenses": expenses,
-            "other_income": income,
-            "gross_profit": sales_total - expenses,
-            "net_profit": sales_total - expenses + income,
-        })
+    @action(detail=True, methods=["get"], url_path="export")
+    def export(self, request, pk: str | None = None):
+        """
+        `GET /reports/{key}/export/?period=...&file_format=csv|xlsx` — a file download.
+
+        Deliberately `file_format`, not `format`: DRF reserves the `?format=`
+        query param for its own content-negotiation override
+        (`URL_FORMAT_OVERRIDE`), and since no `csv`/`xlsx` renderer is
+        registered, using `format` here would make DRF 404 before this method
+        ever runs.
+        """
+        spec = REPORTS.get(pk)
+        if not spec:
+            return Response({"detail": f"Unknown report: {pk}", "code": "not_found"}, status=404)
+
+        period = request.query_params.get("period", "month")
+        if period not in PERIODS:
+            period = "month"
+        start, end = resolve_period(period)
+        rows = spec.service_fn(start, end)
+
+        file_format = request.query_params.get("file_format", "csv")
+        filename = f"{spec.key}-{period}"
+        if file_format == "xlsx":
+            content = build_xlsx(spec, rows)
+            content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            filename += ".xlsx"
+        else:
+            content = build_csv(spec, rows)
+            content_type = "text/csv"
+            filename += ".csv"
+
+        response = HttpResponse(content, content_type=content_type)
+        response["Content-Disposition"] = f'attachment; filename="{filename}"'
+        return response

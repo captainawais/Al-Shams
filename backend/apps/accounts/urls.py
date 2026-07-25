@@ -20,4 +20,7 @@ urlpatterns = [
     path("password/forgot/", views.forgot_password_view, name="password-forgot"),
     path("password/reset/", views.reset_password_view, name="password-reset"),
     path("password/change/", views.change_password_view, name="password-change"),
+    path("username/forgot/", views.forgot_username_view, name="username-forgot"),
+    path("me/email/request-otp/", views.request_email_change_otp_view, name="email-change-request-otp"),
+    path("me/email/", views.change_email_view, name="email-change"),
 ]

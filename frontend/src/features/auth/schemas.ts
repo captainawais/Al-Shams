@@ -21,6 +21,12 @@ export const forgotPasswordSchema = z.object({
 
 export type ForgotPasswordFormValues = z.infer<typeof forgotPasswordSchema>;
 
+export const forgotUsernameSchema = z.object({
+  email: z.string().min(1, "Email is required").email("Enter a valid email address"),
+});
+
+export type ForgotUsernameFormValues = z.infer<typeof forgotUsernameSchema>;
+
 export const resetPasswordSchema = z
   .object({
     token: z.string().min(1),

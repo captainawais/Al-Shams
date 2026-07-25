@@ -1,7 +1,9 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LedgerTable } from "@/components/common/LedgerTable";
+import { StatementExportButton } from "@/components/common/StatementExportButton";
 import { formatCurrency } from "@/lib/utils/format";
+import { endpoints } from "@/lib/api/endpoints";
 import { useSupplierLedger } from "@/features/suppliers/hooks";
 import type { ID } from "@/types/common";
 
@@ -33,6 +35,13 @@ export function SupplierLedgerTab({ supplierId }: { supplierId: ID }) {
 
   return (
     <div className="space-y-4">
+      <div className="flex justify-end">
+        <StatementExportButton
+          buildUrl={(period, format) => endpoints.parties.supplierStatementExport(supplierId, period, format)}
+          filenamePrefix={`supplier-statement-${supplierId}`}
+        />
+      </div>
+
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {isLoading
           ? Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-[76px] w-full rounded-xl" />)

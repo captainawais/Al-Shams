@@ -15,6 +15,7 @@ from django.core.validators import MinValueValidator
 from django.db import models
 from django.utils import timezone
 
+from apps.company.models import Company
 from apps.core.models import BaseModel, TimeStampedModel
 
 MONEY = {"max_digits": settings.MONEY_MAX_DIGITS, "decimal_places": settings.MONEY_DECIMAL_PLACES}
@@ -75,6 +76,13 @@ class Customer(BaseModel):
     outstanding_balance = models.DecimalField(**MONEY, default=0)
 
     status = models.CharField(max_length=16, choices=PartyStatus.choices, default=PartyStatus.ACTIVE)
+    # Free-form tags (VIP, Wholesale, Late Payment, ...) — additive on top of
+    # `segment`, which stays the fixed pricing-tier enum other code relies on.
+    tags = models.JSONField(default=list, blank=True)
+    blocked_reason = models.CharField(
+        max_length=200, blank=True, null=True,
+        help_text="Why this customer was blocked — set alongside status=blocked.",
+    )
     avatar = models.ImageField(upload_to="customers/", blank=True, null=True)
     registration_date = models.DateTimeField(default=timezone.now)
 
@@ -90,7 +98,8 @@ class Customer(BaseModel):
         is_new = self._state.adding
         super().save(*args, **kwargs)
         if is_new and not self.customer_code:
-            self.customer_code = f"CUST-{self.id:04d}"
+            prefix = Company.get_instance().customer_prefix
+            self.customer_code = f"{prefix}-{self.id:04d}"
             super().save(update_fields=["customer_code"])
 
 
@@ -128,7 +137,8 @@ class Supplier(BaseModel):
         is_new = self._state.adding
         super().save(*args, **kwargs)
         if is_new and not self.supplier_code:
-            self.supplier_code = f"SUP-{self.id:04d}"
+            prefix = Company.get_instance().supplier_prefix
+            self.supplier_code = f"{prefix}-{self.id:04d}"
             super().save(update_fields=["supplier_code"])
 
 

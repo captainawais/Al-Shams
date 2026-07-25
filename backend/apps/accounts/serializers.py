@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import math
+
 from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.utils import timezone
 from rest_framework import serializers
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from apps.accounts.models import User
+from apps.accounts.models import OTPPurpose, User
+from apps.accounts.services import issue_otp, verify_otp
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -67,6 +71,17 @@ class LoginSerializer(serializers.Serializer):
             if match:
                 identifier = match.username
 
+        # Resolved separately from `authenticate()` below: Django's helper only
+        # says "these credentials didn't work", never which user was involved,
+        # so lockout tracking needs its own lookup by username.
+        target_user = User.objects.filter(username=identifier).first()
+
+        if target_user and target_user.is_locked_out:
+            raise serializers.ValidationError(
+                {"non_field_errors": [self._lockout_message(target_user)]},
+                code="account_locked",
+            )
+
         user = authenticate(
             request=self.context.get("request"),
             username=identifier,
@@ -74,6 +89,13 @@ class LoginSerializer(serializers.Serializer):
         )
 
         if user is None:
+            if target_user:
+                target_user.register_failed_login()
+                if target_user.is_locked_out:
+                    raise serializers.ValidationError(
+                        {"non_field_errors": [self._lockout_message(target_user)]},
+                        code="account_locked",
+                    )
             # Deliberately identical for "no such user" and "wrong password":
             # a distinct message would let an attacker enumerate accounts.
             raise serializers.ValidationError(
@@ -87,8 +109,16 @@ class LoginSerializer(serializers.Serializer):
                 code="account_disabled",
             )
 
+        user.register_successful_login()
         attrs["user"] = user
         return attrs
+
+    @staticmethod
+    def _lockout_message(user: User) -> str:
+        remaining = user.locked_until - timezone.now()
+        minutes = max(1, math.ceil(remaining.total_seconds() / 60))
+        plural = "s" if minutes != 1 else ""
+        return f"Too many failed attempts. Try again in {minutes} minute{plural}."
 
     def to_representation(self, instance: dict) -> dict:
         """Issue the SimpleJWT pair plus the resolved profile."""
@@ -180,6 +210,69 @@ class ForgotPasswordSerializer(serializers.Serializer):
     """Request a reset link."""
 
     email = serializers.EmailField()
+
+
+class ForgotUsernameSerializer(serializers.Serializer):
+    """Request a username reminder."""
+
+    email = serializers.EmailField()
+
+
+class RequestEmailChangeOtpSerializer(serializers.Serializer):
+    """Write-only payload for /accounts/me/email/request-otp/ — verifies the *new* address."""
+
+    new_email = serializers.EmailField()
+
+    def validate_new_email(self, value: str) -> str:
+        user = self.context["request"].user
+        if User.objects.exclude(pk=user.pk).filter(email__iexact=value).exists():
+            raise serializers.ValidationError("Another account already uses that email address.")
+        return value
+
+    def save(self, **kwargs) -> None:
+        from apps.company.models import Company
+
+        issue_otp(
+            self.validated_data["new_email"],
+            OTPPurpose.EMAIL_CHANGE,
+            business_name=Company.get_instance().name or None,
+        )
+
+
+class ChangeEmailSerializer(serializers.Serializer):
+    """
+    Change the signed-in user's email.
+
+    Requires the current password (proves it's really them) plus a code
+    already sent to the *new* address via `RequestEmailChangeOtpSerializer`
+    (proves they control it) — both checks the spec calls for before an
+    account's recovery email can be replaced.
+    """
+
+    current_password = serializers.CharField(write_only=True)
+    new_email = serializers.EmailField()
+    otp_code = serializers.CharField(max_length=6, write_only=True)
+
+    def validate_current_password(self, value: str) -> str:
+        user = self.context["request"].user
+        if not user.check_password(value):
+            raise serializers.ValidationError("Your current password is incorrect.")
+        return value
+
+    def validate(self, attrs: dict) -> dict:
+        from apps.core.exceptions import BusinessRuleError
+
+        try:
+            verify_otp(attrs["new_email"], OTPPurpose.EMAIL_CHANGE, attrs["otp_code"])
+        except BusinessRuleError as exc:
+            raise serializers.ValidationError({"otp_code": [exc.message]}) from exc
+        return attrs
+
+    def save(self, **kwargs) -> User:
+        user = self.context["request"].user
+        user.email = self.validated_data["new_email"]
+        user.save(update_fields=["email", "updated_at"])
+        return user
 
 
 class ResetPasswordSerializer(serializers.Serializer):

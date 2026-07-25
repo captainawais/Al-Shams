@@ -213,6 +213,40 @@ export function describeStock(quantity: number, config: StockUnitConfig): StockB
   };
 }
 
+/**
+ * An optional, named "sell in N of these at once" convenience for a counted
+ * product (e.g. "1 Carton = 24 Piece") — mirrors
+ * `apps.catalog.models.ProductUnitConversion` on the backend. Deliberately NOT
+ * a `UnitType` — the base unit never changes; this only resolves an
+ * alternate-unit quantity to the base unit *before* it's added to a cart or
+ * purchase line, which is why it lives in this pure module rather than a
+ * component.
+ */
+export interface AlternateUnitConversion {
+  alternateUnitLabel: string;
+  conversionRatio: number;
+}
+
+/**
+ * Resolve "N of `alternateUnitLabel`" to a base-unit quantity, e.g. 2 Carton
+ * at a 24 ratio → 48. Throws if the label isn't one of this product's defined
+ * conversions — silently falling back to 1:1 would corrupt stock.
+ */
+export function toBaseUnitQuantity(
+  alternateQuantity: number,
+  alternateUnitLabel: string,
+  conversions: AlternateUnitConversion[],
+): number {
+  const match = conversions.find((c) => c.alternateUnitLabel === alternateUnitLabel);
+  if (!match) {
+    throw new UnitConversionError(
+      `No conversion is defined for "${alternateUnitLabel}".`,
+      "unknown_alternate_unit",
+    );
+  }
+  return roundQuantity(alternateQuantity * match.conversionRatio);
+}
+
 /** Units this product may be transacted in. Drives every unit picker. */
 export function sellableUnits(config: StockUnitConfig): UnitType[] {
   if (!isWeightBased(config)) return [config.baseUnit];

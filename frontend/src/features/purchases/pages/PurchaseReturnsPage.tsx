@@ -1,14 +1,17 @@
-import { Search } from "lucide-react";
+import { useState } from "react";
+import { Plus, Search } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { DataTable, type DataTableColumn } from "@/components/common/DataTable";
 import { Pagination } from "@/components/common/Pagination";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { useListControls } from "@/hooks/use-list-controls";
 import { formatCurrency, formatDate } from "@/lib/utils/format";
 import { DOCUMENT_STATUS_META } from "@/constants/trade";
 import { usePurchaseReturns } from "@/features/purchases/hooks";
+import { CreatePurchaseReturnDialog } from "@/features/purchases/components/CreatePurchaseReturnDialog";
 import type { PurchaseReturn } from "@/features/purchases/types";
 
 const columns: DataTableColumn<PurchaseReturn>[] = [
@@ -47,12 +50,18 @@ const columns: DataTableColumn<PurchaseReturn>[] = [
 export default function PurchaseReturnsPage() {
   const { search, setSearch, setPage, filters } = useListControls();
   const { data, isLoading, isError, error } = usePurchaseReturns(filters);
+  const [createOpen, setCreateOpen] = useState(false);
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Purchase Returns"
         description="Stock sent back to suppliers and the credit received against each bill."
+        actions={
+          <Button onClick={() => setCreateOpen(true)}>
+            <Plus className="h-4 w-4" /> Create Purchase Return
+          </Button>
+        }
       />
 
       <div className="relative w-full sm:max-w-xs">
@@ -64,6 +73,8 @@ export default function PurchaseReturnsPage() {
           className="pl-9"
         />
       </div>
+
+      <CreatePurchaseReturnDialog open={createOpen} onOpenChange={setCreateOpen} />
 
       {isError ? (
         <Card className="p-8 text-center text-sm text-destructive">

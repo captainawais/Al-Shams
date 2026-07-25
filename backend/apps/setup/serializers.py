@@ -4,8 +4,25 @@ from __future__ import annotations
 
 from rest_framework import serializers
 
-from apps.accounts.models import User
+from apps.accounts.models import OTPPurpose, User
+from apps.accounts.services import issue_otp, verify_otp
 from apps.company.models import Company
+from apps.core.exceptions import BusinessRuleError
+
+
+class SetupRequestOtpSerializer(serializers.Serializer):
+    """Write-only payload for /setup/request-otp/ — sends a verification code."""
+
+    email = serializers.EmailField()
+
+    def save(self) -> None:
+        from apps.company.models import Company
+
+        issue_otp(
+            self.validated_data["email"],
+            OTPPurpose.SETUP_VERIFY,
+            business_name=Company.get_instance().name or None,
+        )
 
 
 class SetupInitializeSerializer(serializers.Serializer):
@@ -14,7 +31,18 @@ class SetupInitializeSerializer(serializers.Serializer):
     receipt preferences + the initial administrator account.
 
     This is only ever accepted once — `SetupInitializeView` refuses the
-    request outright if a user already exists.
+    request outright if a user already exists. The Owner's email is
+    mandatory — it becomes the account's real recovery address, replacing
+    what would otherwise be a placeholder — but verifying it via a code from
+    `/setup/request-otp/` is optional at this step: outbound mail has
+    nowhere to go on a fresh desktop install until SMTP is configured in
+    Settings → Email, and Settings is a *post-login* screen, so requiring a
+    delivered code here would make setup impossible to complete on a brand
+    new install with no mail server configured yet — a deadlock, not a
+    security boundary worth enforcing. `otp_code` left blank simply skips
+    verification for this address; it can still be re-verified any time
+    afterward via Settings → My Account → Change Email, which does enforce
+    OTP delivery to the *new* address, since SMTP is configurable by then.
     """
 
     # Business profile
@@ -23,7 +51,8 @@ class SetupInitializeSerializer(serializers.Serializer):
     owner_name = serializers.CharField(max_length=120, required=False, allow_blank=True)
     phone = serializers.CharField(max_length=20, required=False, allow_blank=True)
     whatsapp = serializers.CharField(max_length=20, required=False, allow_blank=True)
-    email = serializers.EmailField(required=False, allow_blank=True)
+    email = serializers.EmailField()
+    otp_code = serializers.CharField(max_length=6, write_only=True, required=False, allow_blank=True)
     address = serializers.CharField(required=False, allow_blank=True)
     logo = serializers.ImageField(required=False, allow_null=True)
 
@@ -46,6 +75,15 @@ class SetupInitializeSerializer(serializers.Serializer):
         if User.objects.filter(username=value).exists():
             raise serializers.ValidationError("That username is already taken.")
         return value
+
+    def validate(self, attrs: dict) -> dict:
+        otp_code = attrs.get("otp_code")
+        if otp_code:
+            try:
+                verify_otp(attrs["email"], OTPPurpose.SETUP_VERIFY, otp_code)
+            except BusinessRuleError as exc:
+                raise serializers.ValidationError({"otp_code": [exc.message]}) from exc
+        return attrs
 
     def create(self, validated_data: dict) -> User:
         from apps.accounts.constants import Role
@@ -74,7 +112,7 @@ class SetupInitializeSerializer(serializers.Serializer):
 
         admin = User.objects.create_user(
             username=validated_data["admin_username"],
-            email=f"{validated_data['admin_username']}@local",
+            email=validated_data["email"],
             password=validated_data["admin_password"],
             full_name=validated_data.get("owner_name") or validated_data["admin_username"],
             role=Role.OWNER,

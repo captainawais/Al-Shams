@@ -123,6 +123,7 @@ class PosCheckoutView(viewsets.ViewSet):
             "id": sale.id,
             "invoice_no": sale.invoice_no,
             "customer_name": sale.customer.name if sale.customer else "Walk-in",
+            "lines": sale.lines.all(),
             "subtotal": sale.subtotal,
             "discount_total": sale.discount_total,
             "tax_amount": sale.tax_amount,

@@ -1,6 +1,25 @@
 import { createMockStore, mockAudit } from "@/lib/api/mock-store";
 import { UNIT_TYPES } from "@/constants/units";
+import { SEARCH_LEXICON } from "@/lib/search/lexicon";
 import type { Product, ProductInput, StockStatus } from "./types";
+
+const URDU_RANGE = /[؀-ۿ]/;
+
+/** Mirrors the backend's auto-fill: an English name matching a lexicon group
+ * pre-fills the Urdu name + Roman-Urdu aliases, unless already provided. */
+function autofillFromLexicon(name: string): { name_ur: string; aliases: string[] } {
+  const typed = name.trim().toLowerCase();
+  for (const group of SEARCH_LEXICON) {
+    if (group.some((g) => g.toLowerCase() === typed)) {
+      const urdu = group.find((g) => URDU_RANGE.test(g));
+      return {
+        name_ur: urdu ?? "",
+        aliases: group.filter((g) => g.toLowerCase() !== typed && g !== urdu),
+      };
+    }
+  }
+  return { name_ur: "", aliases: [] };
+}
 
 /**
  * Development mock store for the products module, seeded with a realistic
@@ -51,20 +70,30 @@ const PRODUCT_SEED: Product[] = SEED.map((seed, index) => ({
   name: seed.name,
   name_ur: seed.name_ur,
   aliases: seed.aliases,
+  barcode: null,
   category_id: index + 100,
   category_name: seed.category,
   brand_id: seed.brand ? index + 200 : null,
   brand_name: seed.brand,
+  supplier_id: null,
+  supplier_name: null,
   base_unit: seed.unit,
   bag_weight_kg: seed.bagWeight,
   purchase_price: seed.purchase,
   wholesale_price: seed.wholesale,
   retail_price: seed.retail,
+  vip_price: Math.round(seed.retail * 0.95),
+  dealer_price: 0,
   stock: seed.stock,
   min_stock: seed.min,
+  max_stock: null,
+  reorder_level: null,
   status: deriveStatus(seed.stock, seed.min),
   image_url: null,
   description: null,
+  unit_conversions: [],
+  expiry_date: null,
+  batch_number: null,
   ...mockAudit(),
 }));
 
@@ -76,29 +105,43 @@ export const productStore = createMockStore<Product, ProductInput>({
     if (params.category_id && String(product.category_id) !== String(params.category_id)) return false;
     return true;
   },
-  makeEntity: (input, id) => ({
+  makeEntity: (input, id) => {
+    const lexicon =
+      !input.name_ur && !input.aliases?.length ? autofillFromLexicon(input.name) : null;
+    return {
     id,
-    sku: input.sku,
+    sku: input.sku?.trim() || `SKU-${String(id).padStart(5, "0")}`,
     name: input.name,
-    name_ur: input.name_ur ?? "",
-    aliases: input.aliases ?? [],
+    name_ur: input.name_ur ?? lexicon?.name_ur ?? "",
+    aliases: input.aliases ?? lexicon?.aliases ?? [],
+    barcode: input.barcode ?? null,
     category_id: input.category_id,
     category_name: null,
     brand_id: input.brand_id,
     brand_name: null,
+    supplier_id: input.supplier_id ?? null,
+    supplier_name: null,
     base_unit: input.base_unit,
     bag_weight_kg: input.bag_weight_kg,
     purchase_price: input.purchase_price,
     wholesale_price: input.wholesale_price,
     retail_price: input.retail_price,
+    vip_price: input.vip_price ?? 0,
+    dealer_price: input.dealer_price ?? 0,
     // New products start with no stock; stock only moves via purchases/adjustments.
     stock: 0,
     min_stock: input.min_stock,
+    max_stock: input.max_stock ?? null,
+    reorder_level: input.reorder_level ?? null,
     status: deriveStatus(0, input.min_stock),
     image_url: null,
     description: input.description ?? null,
+    unit_conversions: [],
+    expiry_date: input.expiry_date ?? null,
+    batch_number: input.batch_number ?? null,
     ...mockAudit(),
-  }),
+    };
+  },
   applyUpdate: (entity, input) => {
     const next = { ...entity, ...input, updated_at: new Date().toISOString() };
     // Keep the derived status consistent when min_stock changes.

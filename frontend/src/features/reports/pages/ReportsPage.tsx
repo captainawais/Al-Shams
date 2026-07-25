@@ -13,6 +13,8 @@ import { ReportTrendChart } from "@/features/reports/components/ReportTrendChart
 import { CategoryBreakdownChart } from "@/features/reports/components/CategoryBreakdownChart";
 import { ProfitLossPanel } from "@/features/reports/components/ProfitLossPanel";
 import { ProductPerformanceTable } from "@/features/reports/components/ProductPerformanceTable";
+import { RegistryReportPanel } from "@/features/reports/components/RegistryReportPanel";
+import { REGISTRY_REPORTS } from "@/features/reports/registry-reports";
 import type { ReportPeriod } from "@/features/reports/types";
 
 const PERIOD_LABELS: Record<ReportPeriod, string> = {
@@ -29,6 +31,7 @@ const PERIOD_LABELS: Record<ReportPeriod, string> = {
  */
 export default function ReportsPage() {
   const [period, setPeriod] = useState<ReportPeriod>("month");
+  const [registryReportKey, setRegistryReportKey] = useState(REGISTRY_REPORTS[0].key);
   const { data, isLoading, isError, error } = useReport(period);
 
   const exportTopProducts = () => {
@@ -53,7 +56,7 @@ export default function ReportsPage() {
   const s = data?.summary;
 
   return (
-    <div className="space-y-6">
+    <div className="report-print-target space-y-6">
       <PageHeader
         title="Reports & Analytics"
         description="Business performance for the selected period."
@@ -96,6 +99,7 @@ export default function ReportsPage() {
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="products">Products</TabsTrigger>
           <TabsTrigger value="pnl">Profit &amp; Loss</TabsTrigger>
+          <TabsTrigger value="more">More Reports</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview" className="space-y-4">
@@ -127,6 +131,30 @@ export default function ReportsPage() {
           <div className="max-w-2xl">
             <ProfitLossPanel data={data?.profit_loss} loading={isLoading} />
           </div>
+        </TabsContent>
+
+        <TabsContent value="more" className="space-y-4">
+          <Select value={registryReportKey} onValueChange={setRegistryReportKey}>
+            <SelectTrigger className="w-[260px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {REGISTRY_REPORTS.map((report) => (
+                <SelectItem key={report.key} value={report.key}>{report.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {(() => {
+            const report = REGISTRY_REPORTS.find((r) => r.key === registryReportKey) ?? REGISTRY_REPORTS[0];
+            return (
+              <RegistryReportPanel
+                reportKey={report.key}
+                label={report.label}
+                columns={report.columns}
+                period={period}
+              />
+            );
+          })()}
         </TabsContent>
       </Tabs>
     </div>

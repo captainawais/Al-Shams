@@ -8,6 +8,7 @@ inventory depend on is impossible.
 
 from __future__ import annotations
 
+import uuid
 from decimal import Decimal
 
 from django.conf import settings
@@ -15,6 +16,7 @@ from django.core.validators import MinValueValidator
 from django.db import models
 
 from apps.core.models import BaseModel
+from apps.parties.models import Supplier
 
 MONEY = {"max_digits": settings.MONEY_MAX_DIGITS, "decimal_places": settings.MONEY_DECIMAL_PLACES}
 QTY = {"max_digits": settings.QUANTITY_MAX_DIGITS, "decimal_places": settings.QUANTITY_DECIMAL_PLACES}
@@ -50,10 +52,22 @@ class Category(BaseModel):
         help_text="Alternate spellings (Roman Urdu, Urdu) so search matches regardless of script.",
     )
     description = models.TextField(blank=True, null=True)
+    parent = models.ForeignKey(
+        "self",
+        on_delete=models.PROTECT,  # never orphan a subcategory by deleting its parent
+        null=True,
+        blank=True,
+        related_name="children",
+        help_text="Optional parent category, for a simple two-level grouping.",
+    )
+    image = models.ImageField(upload_to="categories/", blank=True, null=True)
+    sort_order = models.PositiveIntegerField(
+        default=0, help_text="Lower values display first; ties break alphabetically."
+    )
 
     class Meta:
         db_table = "catalog_category"
-        ordering = ["name"]
+        ordering = ["sort_order", "name"]
         verbose_name_plural = "categories"
 
     def __str__(self) -> str:
@@ -71,10 +85,14 @@ class Brand(BaseModel):
         help_text="Alternate spellings (Roman Urdu, Urdu) so search matches regardless of script.",
     )
     description = models.TextField(blank=True, null=True)
+    image = models.ImageField(upload_to="brands/", blank=True, null=True)
+    sort_order = models.PositiveIntegerField(
+        default=0, help_text="Lower values display first; ties break alphabetically."
+    )
 
     class Meta:
         db_table = "catalog_brand"
-        ordering = ["name"]
+        ordering = ["sort_order", "name"]
 
     def __str__(self) -> str:
         return self.name
@@ -108,7 +126,7 @@ class Product(BaseModel):
     second warehouse exists, and would race under concurrent sales.
     """
 
-    sku = models.CharField(max_length=40, unique=True, db_index=True, verbose_name="SKU")
+    sku = models.CharField(max_length=40, unique=True, db_index=True, blank=True, verbose_name="SKU")
     name = models.CharField(max_length=150, db_index=True)
     name_ur = models.CharField(max_length=150, blank=True, default="", help_text="Urdu display name.")
     aliases = models.JSONField(
@@ -117,6 +135,14 @@ class Product(BaseModel):
         help_text="Alternate spellings (Roman Urdu, Urdu) so search matches regardless of script.",
     )
     description = models.TextField(blank=True, null=True)
+    barcode = models.CharField(
+        max_length=64,
+        unique=True,
+        db_index=True,
+        null=True,
+        blank=True,
+        help_text="Scanned barcode (EAN/UPC). Optional — many loose/local goods have none.",
+    )
 
     category = models.ForeignKey(
         Category,
@@ -131,6 +157,14 @@ class Product(BaseModel):
         related_name="products",
         null=True,
         blank=True,
+    )
+    supplier = models.ForeignKey(
+        Supplier,
+        on_delete=models.SET_NULL,  # losing the default supplier is not a reason to block the product
+        related_name="products",
+        null=True,
+        blank=True,
+        help_text="Default/primary supplier for reordering — informational, not enforced on purchase.",
     )
 
     base_unit = models.CharField(
@@ -155,6 +189,13 @@ class Product(BaseModel):
     purchase_price = models.DecimalField(**MONEY, default=Decimal("0"), validators=_NON_NEGATIVE)
     wholesale_price = models.DecimalField(**MONEY, default=Decimal("0"), validators=_NON_NEGATIVE)
     retail_price = models.DecimalField(**MONEY, default=Decimal("0"), validators=_NON_NEGATIVE)
+    vip_price = models.DecimalField(**MONEY, default=Decimal("0"), validators=_NON_NEGATIVE)
+    dealer_price = models.DecimalField(
+        **MONEY,
+        default=Decimal("0"),
+        validators=_NON_NEGATIVE,
+        help_text="Reference cost quoted by the dealer/distributor — informational, not used in POS pricing.",
+    )
 
     min_stock = models.DecimalField(
         **QTY,
@@ -162,8 +203,27 @@ class Product(BaseModel):
         validators=[MinValueValidator(Decimal("0"))],
         help_text="Low-stock alerts trigger at or below this quantity.",
     )
+    max_stock = models.DecimalField(
+        **QTY,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(Decimal("0"))],
+        help_text="Optional upper stocking target — informational, no guard enforces it.",
+    )
+    reorder_level = models.DecimalField(
+        **QTY,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(Decimal("0"))],
+        help_text="Optional reorder trigger, distinct from min_stock's low-stock alert threshold.",
+    )
 
     image = models.ImageField(upload_to="products/", blank=True, null=True)
+
+    expiry_date = models.DateField(
+        null=True, blank=True, help_text="Optional — for perishable/pharmacy-style inventory."
+    )
+    batch_number = models.CharField(max_length=60, blank=True, null=True)
 
     class Meta:
         db_table = "catalog_product"
@@ -183,13 +243,32 @@ class Product(BaseModel):
             models.CheckConstraint(
                 condition=models.Q(purchase_price__gte=0)
                 & models.Q(wholesale_price__gte=0)
-                & models.Q(retail_price__gte=0),
+                & models.Q(retail_price__gte=0)
+                & models.Q(vip_price__gte=0),
                 name="product_prices_non_negative",
             ),
         ]
 
     def __str__(self) -> str:
         return f"{self.name} ({self.sku})"
+
+    def save(self, *args, **kwargs):
+        """
+        Auto-generate the SKU when left blank, so a shopkeeper adding a
+        product doesn't have to invent a code by hand. Uses the same
+        create-then-rename pattern as the document-numbering models
+        (`Sale.invoice_no`, `Purchase.purchase_no`): a unique placeholder
+        satisfies the NOT NULL/unique constraint on the first insert, then the
+        row is renamed to a stable `SKU-00001`-style code using its own,
+        guaranteed-unique primary key.
+        """
+        is_new = self._state.adding
+        if is_new and not self.sku:
+            self.sku = f"SKU-TEMP-{uuid.uuid4().hex[:12]}"
+        super().save(*args, **kwargs)
+        if is_new and self.sku.startswith("SKU-TEMP-"):
+            self.sku = f"SKU-{self.id:05d}"
+            super().save(update_fields=["sku"])
 
     @property
     def is_bag_tracked(self) -> bool:
@@ -220,5 +299,43 @@ class Product(BaseModel):
         return self.min_stock  # already kilograms
 
     def price_for(self, tier: str) -> Decimal:
-        """Price of one `base_unit` for a pricing tier ('retail' or 'wholesale')."""
-        return self.wholesale_price if tier == "wholesale" else self.retail_price
+        """Price of one `base_unit` for a pricing tier ('retail', 'wholesale', or 'vip')."""
+        if tier == "wholesale":
+            return self.wholesale_price
+        if tier == "vip":
+            return self.vip_price
+        return self.retail_price
+
+
+class ProductUnitConversion(BaseModel):
+    """
+    An optional, named "sell in N of these at once" convenience for a counted
+    (non-weight) product — e.g. "1 Carton = 24" on a piece-tracked product.
+
+    This is deliberately NOT another `UnitType` enum entry: `base_unit` stays
+    exactly what it always was, and every existing conversion path
+    (`inventory.services.convert_to_base_unit`, `StockMovement.unit`,
+    `Sale`/`PurchaseLine.unit`) is completely untouched. The frontend resolves
+    "2 Carton" to `48 piece` at the input boundary *before* it is submitted —
+    this row only supplies the ratio and label for that client-side lookup.
+    """
+
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="unit_conversions")
+    alternate_unit_label = models.CharField(max_length=40, help_text='e.g. "Carton", "Dozen Box".')
+    conversion_ratio = models.DecimalField(
+        **QTY,
+        validators=[MinValueValidator(Decimal("0.001"))],
+        help_text="1 alternate unit = this many of the product's base_unit.",
+    )
+
+    class Meta:
+        db_table = "catalog_product_unit_conversion"
+        ordering = ["alternate_unit_label"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["product", "alternate_unit_label"], name="unique_alternate_unit_per_product"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"1 {self.alternate_unit_label} = {self.conversion_ratio} {self.product.base_unit}"

@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { applyApiErrorsToForm } from "@/lib/api/form-errors";
-import { CUSTOMER_TYPE_OPTIONS, SEGMENT_OPTIONS } from "@/features/customers/constants";
+import { CUSTOMER_TYPE_OPTIONS, SEGMENT_OPTIONS, STATUS_META } from "@/features/customers/constants";
 import { customerSchema, emptyToNull, type CustomerFormValues } from "@/features/customers/schemas";
 import type { CrudFormProps } from "@/components/common/CrudPage";
 import type { Customer, CustomerInput } from "@/features/customers/types";
@@ -41,11 +41,15 @@ export function CustomerFormDialog({ open, onOpenChange, mode, initial, onSubmit
       city: initial?.city ?? "",
       credit_limit: initial?.credit_limit ?? 0,
       notes: initial?.notes ?? "",
+      status: initial?.status ?? "active",
+      blocked_reason: initial?.blocked_reason ?? "",
+      tags: (initial?.tags ?? []).join(", "),
     },
   });
 
   const customerType = form.watch("customer_type");
   const isWalkIn = customerType === "walk_in";
+  const status = form.watch("status");
 
   const submit = async (values: CustomerFormValues) => {
     try {
@@ -62,11 +66,17 @@ export function CustomerFormDialog({ open, onOpenChange, mode, initial, onSubmit
         city: emptyToNull(values.city),
         credit_limit: isWalkIn ? 0 : values.credit_limit,
         notes: emptyToNull(values.notes),
+        status: values.status,
+        blocked_reason: values.status === "blocked" ? emptyToNull(values.blocked_reason) : null,
+        tags: values.tags
+          ? values.tags.split(",").map((t) => t.trim()).filter(Boolean)
+          : [],
       });
     } catch (error) {
       applyApiErrorsToForm(error, form.setError, [
         "customer_type", "segment", "name", "business_name", "phone",
         "whatsapp", "email", "cnic", "address", "city", "credit_limit", "notes",
+        "status", "blocked_reason", "tags",
       ]);
     }
   };
@@ -259,6 +269,58 @@ export function CustomerFormDialog({ open, onOpenChange, mode, initial, onSubmit
                 </FormItem>
               )}
             />
+
+            <FormField
+              control={form.control}
+              name="tags"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Tags</FormLabel>
+                  <FormControl><Input placeholder="VIP, Wholesale, Late Payment…" {...field} /></FormControl>
+                  <FormDescription>Comma-separated. Used for filtering and quick identification.</FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <Separator />
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <FormField
+                control={form.control}
+                name="status"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Status</FormLabel>
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <FormControl>
+                        <SelectTrigger><SelectValue /></SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {(Object.keys(STATUS_META) as Array<keyof typeof STATUS_META>).map((key) => (
+                          <SelectItem key={key} value={key}>{STATUS_META[key].label}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              {status === "blocked" && (
+                <FormField
+                  control={form.control}
+                  name="blocked_reason"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Reason for blocking</FormLabel>
+                      <FormControl><Input placeholder="Repeatedly over credit limit" {...field} /></FormControl>
+                      <FormDescription>Blocked customers cannot buy on credit.</FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              )}
+            </div>
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>

@@ -8,10 +8,13 @@ import { purchasesMock } from "./purchases.mock";
 import type {
   Purchase,
   PurchaseDetail,
+  PurchaseDraftInput,
   PurchaseFilters,
   PurchaseInput,
+  PurchaseReceivePayload,
   PurchaseReturn,
   PurchaseReturnFilters,
+  PurchaseReturnInput,
 } from "./types";
 
 /**
@@ -46,6 +49,18 @@ export const purchasesService = {
     return apiPost<Purchase>(endpoints.purchases.orders, input);
   },
 
+  /** Create a draft PO — priced and line-itemized, posts nothing yet. */
+  createDraft(input: PurchaseDraftInput): Promise<Purchase> {
+    if (env.useMocks) return purchasesMock.createDraft(input);
+    return apiPost<Purchase>(endpoints.purchases.draft, input);
+  },
+
+  /** Receive a draft PO — posts stock and the supplier ledger. */
+  receive(id: ID, payload: PurchaseReceivePayload): Promise<PurchaseDetail> {
+    if (env.useMocks) return purchasesMock.receive(id, payload);
+    return apiPost<PurchaseDetail>(endpoints.purchases.receive(id), payload);
+  },
+
   async listReturns(filters: PurchaseReturnFilters = {}): Promise<Page<PurchaseReturn>> {
     if (env.useMocks) return purchasesMock.listReturns(filters);
     const page = filters.page ?? 1;
@@ -59,5 +74,11 @@ export const purchasesService = {
       },
     });
     return toPage(response, page, pageSize);
+  },
+
+  /** Raise a purchase return against a completed purchase — restocks and credits the supplier. */
+  createReturn(input: PurchaseReturnInput): Promise<PurchaseReturn> {
+    if (env.useMocks) return purchasesMock.createReturn(input);
+    return apiPost<PurchaseReturn>(endpoints.purchases.returns, input);
   },
 };

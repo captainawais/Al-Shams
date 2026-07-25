@@ -4,6 +4,7 @@ import {
   describeStock,
   formatStockBreakdown,
   sellableUnits,
+  toBaseUnitQuantity,
   toCanonical,
   unitPriceFor,
   UnitConversionError,
@@ -153,5 +154,21 @@ describe("stock engine — pricing", () => {
 
   it("is identity for the same unit", () => {
     expect(unitPriceFor(7600, UNIT_TYPES.BAG, UNIT_TYPES.BAG, RICE)).toBe(7600);
+  });
+});
+
+describe("stock engine — alternate unit conversion", () => {
+  const CONVERSIONS = [
+    { alternateUnitLabel: "Carton", conversionRatio: 24 },
+    { alternateUnitLabel: "Dozen", conversionRatio: 12 },
+  ];
+
+  it("resolves N of an alternate unit to the base unit", () => {
+    expect(toBaseUnitQuantity(2, "Carton", CONVERSIONS)).toBe(48);
+    expect(toBaseUnitQuantity(1, "Dozen", CONVERSIONS)).toBe(12);
+  });
+
+  it("throws for a label with no defined conversion, rather than assuming 1:1", () => {
+    expect(() => toBaseUnitQuantity(1, "Pallet", CONVERSIONS)).toThrow(UnitConversionError);
   });
 });

@@ -8,7 +8,10 @@ export interface SetupInitializeInput {
   owner_name?: string;
   phone?: string;
   whatsapp?: string;
-  email?: string;
+  /** Mandatory — becomes the Owner account's real, verified recovery email. */
+  email: string;
+  /** The code sent to `email` via `setupService.requestOtp()` — blank skips verification. */
+  otp_code: string;
   address?: string;
   logo?: File | null;
   language?: string;

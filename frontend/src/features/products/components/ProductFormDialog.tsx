@@ -17,41 +17,64 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { applyApiErrorsToForm } from "@/lib/api/form-errors";
 import { emptyToNull } from "@/lib/utils/validation";
 import { UNIT_OPTIONS, UNIT_TYPES, type UnitType } from "@/constants/units";
+import { isWeightBased } from "@/lib/inventory/stock-engine";
 import { useListControls } from "@/hooks/use-list-controls";
 import { brandHooks, categoryHooks } from "@/features/catalog/hooks";
-import { productSchema, type ProductFormValues } from "@/features/products/schemas";
+import { supplierHooks } from "@/features/suppliers/hooks";
+import { buildProductSchema, type ProductFormValues } from "@/features/products/schemas";
+import { ProductUnitConversionsPanel } from "@/features/products/components/ProductUnitConversionsPanel";
 import type { CrudFormProps } from "@/components/common/CrudPage";
 import type { Product, ProductInput } from "@/features/products/types";
+import type { PricingConfiguration } from "@/features/settings/types";
 
 /**
  * Create/edit dialog for a product. Categories and brands are loaded from their
  * own services so the pickers always reflect live master data. The bag-weight
  * field appears only for bag-tracked goods, where it drives the backend's
- * bag ↔ kilogram conversion.
+ * bag ↔ kilogram conversion. Wholesale/VIP price fields only appear when the
+ * business has enabled that tier (Settings → Pricing).
  */
-export function ProductFormDialog({ open, onOpenChange, mode, initial, onSubmit }: CrudFormProps<Product, ProductInput>) {
+export function ProductFormDialog({
+  open,
+  onOpenChange,
+  mode,
+  initial,
+  onSubmit,
+  pricing,
+}: CrudFormProps<Product, ProductInput> & { pricing: PricingConfiguration }) {
   // Master data for the pickers (a single page is plenty for these lists).
   const { filters: categoryFilters } = useListControls({ pageSize: 100 });
   const { filters: brandFilters } = useListControls({ pageSize: 100 });
+  const { filters: supplierFilters } = useListControls({ pageSize: 100 });
   const categories = categoryHooks.useList(categoryFilters);
   const brands = brandHooks.useList(brandFilters);
+  const suppliers = supplierHooks.useList(supplierFilters);
 
   const form = useForm<ProductFormValues>({
-    resolver: zodResolver(productSchema),
+    resolver: zodResolver(buildProductSchema(pricing)),
     defaultValues: {
       sku: initial?.sku ?? "",
       name: initial?.name ?? "",
       name_ur: initial?.name_ur ?? "",
       aliases: initial?.aliases?.join(", ") ?? "",
+      barcode: initial?.barcode ?? "",
       category_id: initial?.category_id != null ? String(initial.category_id) : "",
       brand_id: initial?.brand_id != null ? String(initial.brand_id) : "",
+      supplier_id: initial?.supplier_id != null ? String(initial.supplier_id) : "",
       base_unit: initial?.base_unit ?? UNIT_TYPES.PIECE,
       bag_weight_kg: initial?.bag_weight_kg ?? undefined,
       purchase_price: initial?.purchase_price ?? 0,
       wholesale_price: initial?.wholesale_price ?? 0,
       retail_price: initial?.retail_price ?? 0,
+      vip_price: initial?.vip_price ?? 0,
+      dealer_price: initial?.dealer_price ?? 0,
       min_stock: initial?.min_stock ?? 0,
+      max_stock: initial?.max_stock ?? undefined,
+      reorder_level: initial?.reorder_level ?? undefined,
+      opening_stock: 0,
       description: initial?.description ?? "",
+      expiry_date: initial?.expiry_date ?? "",
+      batch_number: initial?.batch_number ?? "",
     },
   });
 
@@ -61,26 +84,37 @@ export function ProductFormDialog({ open, onOpenChange, mode, initial, onSubmit 
   const submit = async (values: ProductFormValues) => {
     try {
       await onSubmit({
-        sku: values.sku.trim(),
+        sku: values.sku?.trim() || undefined,
         name: values.name.trim(),
         name_ur: values.name_ur?.trim() ?? "",
         aliases: values.aliases
           ? values.aliases.split(",").map((a) => a.trim()).filter(Boolean)
           : [],
+        barcode: emptyToNull(values.barcode),
         category_id: values.category_id ? Number(values.category_id) : null,
         brand_id: values.brand_id ? Number(values.brand_id) : null,
+        supplier_id: values.supplier_id ? Number(values.supplier_id) : null,
         base_unit: values.base_unit as UnitType,
         bag_weight_kg: isBagTracked ? (values.bag_weight_kg ?? null) : null,
         purchase_price: values.purchase_price,
         wholesale_price: values.wholesale_price,
         retail_price: values.retail_price,
+        vip_price: values.vip_price,
+        dealer_price: values.dealer_price,
         min_stock: values.min_stock,
+        max_stock: values.max_stock ?? null,
+        reorder_level: values.reorder_level ?? null,
+        ...(mode === "create" ? { opening_stock: values.opening_stock ?? 0 } : {}),
         description: emptyToNull(values.description),
+        expiry_date: emptyToNull(values.expiry_date),
+        batch_number: emptyToNull(values.batch_number),
       });
     } catch (error) {
       applyApiErrorsToForm(error, form.setError, [
-        "sku", "name", "name_ur", "aliases", "category_id", "brand_id", "base_unit", "bag_weight_kg",
-        "purchase_price", "wholesale_price", "retail_price", "min_stock", "description",
+        "sku", "name", "name_ur", "aliases", "barcode", "category_id", "brand_id", "supplier_id",
+        "base_unit", "bag_weight_kg", "purchase_price", "wholesale_price", "retail_price", "vip_price",
+        "dealer_price", "min_stock", "max_stock", "reorder_level", "opening_stock",
+        "description", "expiry_date", "batch_number",
       ]);
     }
   };
@@ -117,7 +151,8 @@ export function ProductFormDialog({ open, onOpenChange, mode, initial, onSubmit 
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>SKU</FormLabel>
-                    <FormControl><Input placeholder="RICE-001" {...field} /></FormControl>
+                    <FormControl><Input placeholder="Auto-generated if left blank" {...field} /></FormControl>
+                    <FormDescription>Leave blank to auto-generate a unique code.</FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -198,6 +233,43 @@ export function ProductFormDialog({ open, onOpenChange, mode, initial, onSubmit 
               />
             </div>
 
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <FormField
+                control={form.control}
+                name="barcode"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Barcode</FormLabel>
+                    <FormControl><Input placeholder="Optional — scanned EAN/UPC" {...field} /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="supplier_id"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Default supplier</FormLabel>
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder={suppliers.isLoading ? "Loading…" : "Select a supplier (optional)"} />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {suppliers.data?.items.map((s) => (
+                          <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormDescription>Used for reordering — not enforced on purchases.</FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
             <Separator />
 
             {/* Units — bag weight unlocks bag <-> kg selling */}
@@ -251,11 +323,63 @@ export function ProductFormDialog({ open, onOpenChange, mode, initial, onSubmit 
                   </FormItem>
                 )}
               />
+              <FormField
+                control={form.control}
+                name="max_stock"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Maximum stock</FormLabel>
+                    <FormControl>
+                      <Input type="number" min={0} step="any" placeholder="Optional" {...field} value={field.value ?? ""} />
+                    </FormControl>
+                    <FormDescription>Optional upper stocking target.</FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="reorder_level"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Reorder level</FormLabel>
+                    <FormControl>
+                      <Input type="number" min={0} step="any" placeholder="Optional" {...field} value={field.value ?? ""} />
+                    </FormControl>
+                    <FormDescription>Distinct from minimum stock — optional.</FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              {mode === "create" ? (
+                <FormField
+                  control={form.control}
+                  name="opening_stock"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Opening stock</FormLabel>
+                      <FormControl>
+                        <Input type="number" min={0} step="any" {...field} value={field.value ?? 0} />
+                      </FormControl>
+                      <FormDescription>Quantity currently in stock, if any.</FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              ) : (
+                <div className="space-y-2">
+                  <p className="text-sm font-medium leading-none">Opening stock</p>
+                  <p className="rounded-md border border-dashed px-3 py-2 text-sm text-muted-foreground">
+                    This product already has inventory transactions. Please use Stock Adjustment to
+                    increase or decrease stock.
+                  </p>
+                </div>
+              )}
             </div>
 
             <Separator />
 
-            {/* Pricing */}
+            {/* Pricing — only the tiers enabled in Settings → Pricing appear here */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <FormField
                 control={form.control}
@@ -270,11 +394,12 @@ export function ProductFormDialog({ open, onOpenChange, mode, initial, onSubmit 
               />
               <FormField
                 control={form.control}
-                name="wholesale_price"
+                name="dealer_price"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Wholesale price</FormLabel>
+                    <FormLabel>Dealer price</FormLabel>
                     <FormControl><Input type="number" min={0} step="any" {...field} /></FormControl>
+                    <FormDescription>Reference cost only — not used in POS pricing.</FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -286,6 +411,63 @@ export function ProductFormDialog({ open, onOpenChange, mode, initial, onSubmit 
                   <FormItem>
                     <FormLabel>Retail price</FormLabel>
                     <FormControl><Input type="number" min={0} step="any" {...field} /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              {pricing.enable_wholesale_pricing && (
+                <FormField
+                  control={form.control}
+                  name="wholesale_price"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Wholesale price</FormLabel>
+                      <FormControl><Input type="number" min={0} step="any" {...field} /></FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              )}
+              {pricing.enable_vip_pricing && (
+                <FormField
+                  control={form.control}
+                  name="vip_price"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>VIP price</FormLabel>
+                      <FormControl><Input type="number" min={0} step="any" {...field} /></FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              )}
+            </div>
+
+            {mode === "edit" && initial &&
+              !isWeightBased({ baseUnit: baseUnit as UnitType, bagWeightKg: initial.bag_weight_kg }) && (
+              <ProductUnitConversionsPanel productId={initial.id} />
+            )}
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <FormField
+                control={form.control}
+                name="expiry_date"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Expiry date</FormLabel>
+                    <FormControl><Input type="date" {...field} /></FormControl>
+                    <FormDescription>Optional — for perishable or pharmacy-style inventory.</FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="batch_number"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Batch / lot number</FormLabel>
+                    <FormControl><Input placeholder="Optional" {...field} /></FormControl>
                     <FormMessage />
                   </FormItem>
                 )}

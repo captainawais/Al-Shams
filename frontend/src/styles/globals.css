@@ -179,35 +179,47 @@
 /*
  * Print rules.
  *
- * When a receipt/invoice is on screen (#pos-receipt), printing isolates just
- * that node so the app chrome never reaches the paper. Roll printers are narrow,
- * so the sheet is constrained to 80mm and forced to black-on-white for legibility
- * on thermal stock.
+ * When an invoice/receipt (.invoice-print-target) or a report
+ * (.report-print-target) is on screen, printing isolates just that node so
+ * the app chrome (sidebar, topbar) never reaches the paper. The invoice
+ * target's own inline width (set per-template by InvoicePreview —
+ * 58mm/80mm/A4) carries through unchanged; the report target is full-width
+ * for normal page-flow printing. Both force black-on-white for legibility.
  */
 @media print {
   body * {
     visibility: hidden;
   }
 
-  #pos-receipt,
-  #pos-receipt * {
+  .invoice-print-target,
+  .invoice-print-target *,
+  .report-print-target,
+  .report-print-target * {
     visibility: visible;
   }
 
-  #pos-receipt {
+  .invoice-print-target {
     position: absolute;
     left: 0;
     top: 0;
-    width: 80mm;
-    max-width: 80mm;
     padding: 4mm;
     border: 0 !important;
     color: #000 !important;
     background: #fff !important;
-    font-size: 12px;
   }
 
-  #pos-receipt * {
+  .report-print-target {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    padding: 8mm;
+    color: #000 !important;
+    background: #fff !important;
+  }
+
+  .invoice-print-target *,
+  .report-print-target * {
     color: #000 !important;
     background: transparent !important;
   }

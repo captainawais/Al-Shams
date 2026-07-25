@@ -2,7 +2,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useTranslation } from "react-i18next";
-import { Languages, Save, SlidersHorizontal } from "lucide-react";
+import { Coins, Languages, Save, SlidersHorizontal } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
@@ -16,10 +16,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { applyApiErrorsToForm } from "@/lib/api/form-errors";
+import { optionalText } from "@/lib/utils/validation";
 import { useUpdateSettings } from "@/features/settings/hooks";
 import { useLanguage } from "@/app/providers/language-provider";
 import { LANGUAGE_META, SUPPORTED_LANGUAGES, type SupportedLanguage } from "@/lib/i18n/config";
-import type { BusinessPreferences } from "@/features/settings/types";
+import type { BusinessPreferences, CompanyProfile } from "@/features/settings/types";
 
 const schema = z.object({
   default_tax_rate: z.coerce.number().min(0, "Cannot be negative").max(100, "Cannot exceed 100%"),
@@ -27,6 +28,10 @@ const schema = z.object({
   enforce_credit_limit: z.boolean(),
   warn_negative_stock: z.boolean(),
   overdue_after_days: z.coerce.number().int("Use whole days").min(1, "At least one day").max(365, "At most a year"),
+  currency_symbol: optionalText(5),
+  currency_position: z.enum(["before", "after"]),
+  decimal_places: z.coerce.number().int("Whole number only").min(0, "Cannot be negative").max(4, "At most 4"),
+  thousands_separator: optionalText(1),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -37,23 +42,50 @@ type FormValues = z.infer<typeof schema>;
  * These are UX guardrails and defaults — the Django backend enforces the same
  * rules server-side, so toggling them here never weakens actual data integrity.
  */
-export function PreferencesTab({ preferences }: { preferences: BusinessPreferences }) {
+export function PreferencesTab({
+  preferences,
+  company,
+}: {
+  preferences: BusinessPreferences;
+  company: CompanyProfile;
+}) {
   const { t } = useTranslation("settings");
   const { language, setLanguage } = useLanguage();
   const mutation = useUpdateSettings();
 
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: preferences,
+    defaultValues: {
+      ...preferences,
+      currency_symbol: company.currency_symbol,
+      currency_position: company.currency_position,
+      decimal_places: company.decimal_places,
+      thousands_separator: company.thousands_separator,
+    },
   });
 
+  const watched = form.watch();
+  const previewAmount = (() => {
+    if (!watched.currency_symbol) return null;
+    const fixed = (152340.5).toFixed(watched.decimal_places ?? 2);
+    const [intPart, fracPart] = fixed.split(".");
+    const grouped = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, watched.thousands_separator || ",");
+    const amount = fracPart ? `${grouped}.${fracPart}` : grouped;
+    return watched.currency_position === "after" ? `${amount} ${watched.currency_symbol}` : `${watched.currency_symbol} ${amount}`;
+  })();
+
   const submit = async (values: FormValues) => {
+    const { currency_symbol, currency_position, decimal_places, thousands_separator, ...prefValues } = values;
     try {
-      await mutation.mutateAsync({ preferences: values });
+      await mutation.mutateAsync({
+        preferences: prefValues,
+        company: { ...company, currency_symbol: currency_symbol ?? "", currency_position, decimal_places, thousands_separator: thousands_separator ?? "," },
+      });
       form.reset(values);
     } catch (error) {
       applyApiErrorsToForm(error, form.setError, [
         "default_tax_rate", "allow_below_cost", "enforce_credit_limit", "warn_negative_stock", "overdue_after_days",
+        "currency_symbol", "currency_position", "decimal_places", "thousands_separator",
       ]);
     }
   };
@@ -163,6 +195,80 @@ export function PreferencesTab({ preferences }: { preferences: BusinessPreferenc
                 </FormItem>
               )}
             />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Coins className="h-4 w-4" /> Currency formatting
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              Leave the symbol blank to use the standard format for your currency code. Set it to
+              control exactly how amounts are displayed.
+            </p>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <FormField
+                control={form.control}
+                name="currency_symbol"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Currency symbol</FormLabel>
+                    <FormControl><Input placeholder="e.g. Rs" {...field} /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="currency_position"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Symbol position</FormLabel>
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <FormControl>
+                        <SelectTrigger><SelectValue /></SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="before">Before amount (Rs 100)</SelectItem>
+                        <SelectItem value="after">After amount (100 Rs)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="decimal_places"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Decimal places</FormLabel>
+                    <FormControl><Input type="number" min={0} max={4} {...field} /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="thousands_separator"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Thousands separator</FormLabel>
+                    <FormControl><Input maxLength={1} placeholder="," {...field} /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+            {previewAmount && (
+              <div className="rounded-lg border border-dashed border-border p-3 text-sm">
+                <span className="text-muted-foreground">Preview: </span>
+                <span className="font-medium tabular-nums text-foreground">{previewAmount}</span>
+              </div>
+            )}
           </CardContent>
         </Card>
 

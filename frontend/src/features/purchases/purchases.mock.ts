@@ -5,7 +5,15 @@ import type { MockListParams } from "@/lib/api/mock-store";
 import type { ID } from "@/types/common";
 import type { DocumentLine } from "@/types/trade";
 import { productStore, deriveStatus } from "@/features/products/products.mock";
-import type { Purchase, PurchaseDetail, PurchaseInput, PurchaseReturn } from "./types";
+import type {
+  Purchase,
+  PurchaseDetail,
+  PurchaseDraftInput,
+  PurchaseInput,
+  PurchaseReceivePayload,
+  PurchaseReturn,
+  PurchaseReturnInput,
+} from "./types";
 
 /** Dev mocks for the purchases module. */
 
@@ -70,6 +78,32 @@ function paginate<T>(rows: T[], params: MockListParams): Page<T> {
 }
 
 let nextPurchaseNo = 3391;
+let nextReturnNo = 78;
+
+/** Cumulative returned quantity per (purchase, product) — mirrors the backend's
+ * `available_to_return()` aggregate over prior PurchaseReturnLine rows. */
+const RETURNED_QTY: Record<string, number> = {};
+
+function returnedQtyFor(purchaseId: ID, productId: ID): number {
+  return RETURNED_QTY[`${purchaseId}:${productId}`] ?? 0;
+}
+
+function buildDocumentLines(lines: PurchaseDraftInput["lines"]): DocumentLine[] {
+  return lines.map((l, idx) => {
+    const product = productStore.raw().find((p) => String(p.id) === String(l.product_id));
+    return {
+      id: idx + 1,
+      product_id: l.product_id,
+      sku: product?.sku ?? "",
+      product_name: product?.name ?? "Product",
+      unit: l.unit,
+      quantity: l.quantity,
+      unit_price: l.unit_price,
+      discount: l.discount,
+      line_total: Math.round(Math.max(0, l.quantity * l.unit_price - l.discount)),
+    };
+  });
+}
 
 export const purchasesMock = {
   list(params: MockListParams): Promise<Page<Purchase>> {
@@ -92,9 +126,13 @@ export const purchasesMock = {
     if (!purchase) {
       return Promise.reject(new ApiError({ message: "Purchase not found.", status: 404, code: "not_found" }));
     }
+    const lines = (LINES[String(purchase.id)] ?? fallbackLines(purchase)).map((line) => {
+      const returned = returnedQtyFor(purchase.id, line.product_id);
+      return { ...line, returned_quantity: returned, available_to_return: line.quantity - returned };
+    });
     return delay({
       ...purchase,
-      lines: LINES[String(purchase.id)] ?? fallbackLines(purchase),
+      lines,
       note: null,
       tax_rate: 0,
     });
@@ -145,6 +183,132 @@ export const purchasesMock = {
     };
     PURCHASES.unshift(purchase);
     return delay(purchase, 500);
+  },
+
+  /** Create a draft PO — priced and line-itemized, posts nothing to stock/ledger yet. */
+  createDraft(input: PurchaseDraftInput): Promise<Purchase> {
+    const subtotal = input.lines.reduce((sum, l) => sum + l.quantity * l.unit_price - l.discount, 0);
+    const taxable = Math.max(0, subtotal - input.order_discount);
+    const taxAmount = Math.round((taxable * input.tax_rate) / 100);
+    const grandTotal = Math.round(taxable + taxAmount);
+
+    const purchase: Purchase = {
+      id: Date.now(),
+      purchase_no: `PO-${nextPurchaseNo++}`,
+      date: input.date,
+      supplier_id: input.supplier_id,
+      supplier_name: "Supplier",
+      supplier_invoice_no: input.supplier_invoice_no ?? null,
+      payment_mode: "credit",
+      payment_status: "unpaid",
+      status: "draft",
+      item_count: input.lines.length,
+      warehouse_name: "Main Store",
+      created_by: "You",
+      subtotal: Math.round(subtotal),
+      discount_total: Math.round(input.order_discount + input.lines.reduce((s, l) => s + l.discount, 0)),
+      tax_amount: taxAmount,
+      grand_total: grandTotal,
+      paid_amount: 0,
+      balance_due: grandTotal,
+    };
+    PURCHASES.unshift(purchase);
+    LINES[String(purchase.id)] = buildDocumentLines(input.lines);
+    return delay(purchase, 500);
+  },
+
+  /**
+   * Receive a draft PO — posts stock exactly like `create()` would, then marks
+   * it completed. Mirrors the backend's `receive_purchase()`.
+   */
+  receive(id: ID, payload: PurchaseReceivePayload): Promise<PurchaseDetail> {
+    const purchase = PURCHASES.find((p) => String(p.id) === String(id));
+    if (!purchase) {
+      return Promise.reject(new ApiError({ message: "Purchase not found.", status: 404, code: "not_found" }));
+    }
+    if (purchase.status !== "draft") {
+      return Promise.reject(
+        new ApiError({
+          message: `${purchase.purchase_no} has already been received.`,
+          status: 400,
+          code: "already_received",
+        })
+      );
+    }
+
+    const lines = LINES[String(purchase.id)] ?? fallbackLines(purchase);
+    for (const line of lines) {
+      const product = productStore.raw().find((p) => String(p.id) === String(line.product_id));
+      if (!product) continue;
+      let delta = line.quantity;
+      if (product.base_unit === UNIT_TYPES.BAG && line.unit === UNIT_TYPES.KILOGRAM && product.bag_weight_kg) {
+        delta = line.quantity / product.bag_weight_kg;
+      }
+      product.stock = Math.round((product.stock + delta) * 1000) / 1000;
+      product.status = deriveStatus(product.stock, product.min_stock);
+    }
+
+    const paid = Math.min(payload.paid_amount, purchase.grand_total);
+    purchase.paid_amount = Math.round(paid);
+    purchase.balance_due = Math.max(0, Math.round(purchase.grand_total - paid));
+    purchase.payment_mode = payload.payment_mode;
+    purchase.payment_status = paid >= purchase.grand_total ? "paid" : paid > 0 ? "partial" : "unpaid";
+    purchase.status = "completed";
+
+    return delay({ ...purchase, lines, note: null, tax_rate: 0 }, 400);
+  },
+
+  /** Raise a purchase return — validates against what's still available, then
+   * restocks and credits the supplier, mirroring `create_return()` on the backend. */
+  createReturn(input: PurchaseReturnInput): Promise<PurchaseReturn> {
+    const purchase = PURCHASES.find((p) => String(p.id) === String(input.purchase_id));
+    if (!purchase) {
+      return Promise.reject(new ApiError({ message: "Purchase not found.", status: 404, code: "not_found" }));
+    }
+    const lines = LINES[String(purchase.id)] ?? fallbackLines(purchase);
+
+    for (const line of input.lines) {
+      const original = lines.find((l) => String(l.product_id) === String(line.product_id));
+      const purchasedQty = original?.quantity ?? 0;
+      const available = purchasedQty - returnedQtyFor(purchase.id, line.product_id);
+      if (line.quantity > available) {
+        return Promise.reject(
+          new ApiError({
+            message: `Cannot return ${line.quantity} — only ${available} is still available to return against ${purchase.purchase_no}.`,
+            status: 400,
+            code: "exceeds_purchased_quantity",
+          })
+        );
+      }
+    }
+
+    let totalAmount = 0;
+    for (const line of input.lines) {
+      RETURNED_QTY[`${purchase.id}:${line.product_id}`] =
+        returnedQtyFor(purchase.id, line.product_id) + line.quantity;
+      totalAmount += line.quantity * line.unit_price;
+
+      const product = productStore.raw().find((p) => String(p.id) === String(line.product_id));
+      if (product) {
+        product.stock = Math.round((product.stock - line.quantity) * 1000) / 1000;
+        product.status = deriveStatus(product.stock, product.min_stock);
+      }
+    }
+
+    const purchaseReturn: PurchaseReturn = {
+      id: Date.now(),
+      return_no: `PR-${String(nextReturnNo++).padStart(4, "0")}`,
+      date: new Date().toISOString(),
+      purchase_no: purchase.purchase_no,
+      supplier_name: purchase.supplier_name,
+      reason: input.reason,
+      item_count: input.lines.length,
+      total_amount: Math.round(totalAmount),
+      status: "completed",
+      created_by: "You",
+    };
+    RETURNS.unshift(purchaseReturn);
+    return delay(purchaseReturn, 500);
   },
 
   listReturns(params: MockListParams): Promise<Page<PurchaseReturn>> {

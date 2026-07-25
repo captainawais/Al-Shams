@@ -30,7 +30,18 @@ from apps.dashboard.views import DashboardViewSet
 def owner_user(db):
     from apps.accounts.models import User
 
-    return User.objects.create_user(username="owner", email="owner@test.com", password="x", role=Role.OWNER)
+    # get_or_create rather than create_user: this suite's sqlite ":memory:"
+    # setup does not roll back between tests in the same session (nor across
+    # test files run together), so a fixture that unconditionally creates a
+    # fixed username collides with the same fixture defined elsewhere (see
+    # apps/catalog/test_views.py).
+    user, created = User.objects.get_or_create(
+        username="owner", defaults={"email": "owner@test.com", "role": Role.OWNER}
+    )
+    if created:
+        user.set_password("x")
+        user.save()
+    return user
 
 
 @pytest.mark.django_db

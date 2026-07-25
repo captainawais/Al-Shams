@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, MessageCircle, Pencil, Phone, Wallet } from "lucide-react";
+import { ArrowLeft, MessageCircle, Merge, Pencil, Phone, Wallet } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { StatCard } from "@/components/common/StatCard";
 import { FullScreenLoader } from "@/components/common/FullScreenLoader";
@@ -17,6 +17,7 @@ import { CustomerProfileTab } from "@/features/customers/components/CustomerProf
 import { CustomerInvoicesTab } from "@/features/customers/components/CustomerInvoicesTab";
 import { CustomerLedgerTab } from "@/features/customers/components/CustomerLedgerTab";
 import { CustomerTimelineTab } from "@/features/customers/components/CustomerTimelineTab";
+import { MergeCustomerDialog } from "@/features/customers/components/MergeCustomerDialog";
 import { STATUS_META } from "@/features/customers/constants";
 import type { CustomerInput } from "@/features/customers/types";
 
@@ -29,6 +30,7 @@ export default function CustomerDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
+  const [merging, setMerging] = useState(false);
 
   const { data: customer, isLoading, isError, error } = customerHooks.useDetail(id);
   const updateMutation = customerHooks.useUpdate();
@@ -99,6 +101,9 @@ export default function CustomerDetailPage() {
                 </a>
               </Button>
             )}
+            <Button variant="outline" onClick={() => setMerging(true)}>
+              <Merge className="h-4 w-4" /> Merge duplicate
+            </Button>
             <Button onClick={() => setEditing(true)}>
               <Pencil className="h-4 w-4" /> Edit
             </Button>
@@ -147,6 +152,8 @@ export default function CustomerDetailPage() {
           onSubmit={handleUpdate}
         />
       )}
+
+      <MergeCustomerDialog open={merging} onOpenChange={setMerging} target={customer} />
     </div>
   );
 }

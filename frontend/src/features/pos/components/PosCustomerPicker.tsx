@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Check, ChevronDown, Search, UserRound } from "lucide-react";
+import { Check, ChevronDown, Plus, Search, UserPlus, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -25,8 +25,12 @@ interface PosCustomerPickerProps {
 export function PosCustomerPicker({ selected, onSelect }: PosCustomerPickerProps) {
   const { t } = useTranslation("pos");
   const [open, setOpen] = useState(false);
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [quickName, setQuickName] = useState("");
+  const [quickPhone, setQuickPhone] = useState("");
   const { search, setSearch, filters } = useListControls({ pageSize: 8 });
   const { data, isLoading } = customerHooks.useList(filters);
+  const createMutation = customerHooks.useCreate();
 
   const choose = (customer: Customer | null) => {
     onSelect(customer);
@@ -34,10 +38,25 @@ export function PosCustomerPicker({ selected, onSelect }: PosCustomerPickerProps
     setSearch("");
   };
 
+  const quickAdd = async () => {
+    if (!quickName.trim()) return;
+    const created = await createMutation.mutateAsync({
+      customer_type: "regular",
+      segment: "retail",
+      name: quickName.trim(),
+      phone: quickPhone.trim() || undefined,
+      credit_limit: 0,
+    });
+    setQuickAddOpen(false);
+    setQuickName("");
+    setQuickPhone("");
+    choose(created);
+  };
+
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="outline" className="h-11 w-full justify-between">
+        <Button id="pos-customer-picker-trigger" variant="outline" className="h-11 w-full justify-between">
           <span className="flex min-w-0 items-center gap-2">
             <UserRound className="h-4 w-4 shrink-0 text-muted-foreground" />
             <span className="truncate">{selected ? selected.name : t("walkInCustomer")}</span>
@@ -50,18 +69,62 @@ export function PosCustomerPicker({ selected, onSelect }: PosCustomerPickerProps
       </PopoverTrigger>
 
       <PopoverContent align="start" className="w-[--radix-popover-trigger-width] p-0">
-        <div className="border-b border-border p-2">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        {quickAddOpen ? (
+          <div className="space-y-2 p-3">
+            <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+              <UserPlus className="h-3.5 w-3.5" /> New customer
+            </p>
             <Input
               autoFocus
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t("searchCustomers")}
-              className="h-9 pl-8"
+              value={quickName}
+              onChange={(e) => setQuickName(e.target.value)}
+              placeholder="Name"
+              className="h-9"
             />
+            <Input
+              value={quickPhone}
+              onChange={(e) => setQuickPhone(e.target.value)}
+              placeholder="Phone (optional)"
+              className="h-9"
+            />
+            <div className="flex justify-end gap-2 pt-1">
+              <Button variant="ghost" size="sm" onClick={() => setQuickAddOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                loading={createMutation.isPending}
+                disabled={!quickName.trim()}
+                onClick={quickAdd}
+              >
+                Add &amp; select
+              </Button>
+            </div>
           </div>
-        </div>
+        ) : (
+          <>
+            <div className="flex items-center gap-1 border-b border-border p-2">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  autoFocus
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder={t("searchCustomers")}
+                  className="h-9 pl-8"
+                />
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="h-9 w-9 shrink-0"
+                title="New customer"
+                onClick={() => setQuickAddOpen(true)}
+              >
+                <Plus className="h-4 w-4" />
+              </Button>
+            </div>
 
         <div className="max-h-64 overflow-y-auto p-1 custom-scrollbar">
           {/* Walk-in is always available and needs no record. */}
@@ -118,7 +181,9 @@ export function PosCustomerPicker({ selected, onSelect }: PosCustomerPickerProps
                 </button>
               );
             })}
-        </div>
+            </div>
+          </>
+        )}
       </PopoverContent>
     </Popover>
   );

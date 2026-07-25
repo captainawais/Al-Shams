@@ -1,6 +1,6 @@
 import { NavLink } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Sun, X } from "lucide-react";
+import { X } from "lucide-react";
 import { NAVIGATION } from "@/constants/navigation";
 import { useAuth } from "@/features/auth/auth-provider";
 import { cn } from "@/lib/utils/cn";
@@ -8,6 +8,7 @@ import { APP_TAGLINE, APP_VERSION, PRODUCT_NAME } from "@/constants/app";
 import { useBranding } from "@/lib/branding/useBranding";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { BrandLogo } from "@/components/common/BrandLogo";
 
 interface SidebarProps {
   /** Mobile drawer open state. */
@@ -50,13 +51,11 @@ export function Sidebar({ open, onClose }: SidebarProps) {
         {/* Brand */}
         <div className="flex h-16 items-center justify-between gap-2 border-b border-sidebar-border px-5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-sidebar-accent text-sidebar-accent-foreground">
-              {branding?.logo_url ? (
-                <img src={branding.logo_url} alt="" className="h-full w-full object-cover" />
-              ) : (
-                <Sun className="h-5 w-5" />
-              )}
-            </div>
+            <BrandLogo
+              logoUrl={branding?.logo_thumbnail_url ?? branding?.logo_url}
+              name={brandName}
+              className="h-9 w-9 shrink-0 text-sidebar-accent-foreground"
+            />
             <div className="leading-tight">
               <p className="truncate text-sm font-semibold text-white">{brandName}</p>
               <p className="text-[11px] text-sidebar-foreground/70">{APP_TAGLINE}</p>

@@ -39,3 +39,22 @@ export interface ResetPasswordRequest {
   token: string;
   password: string;
 }
+
+export interface ForgotUsernameRequest {
+  email: string;
+}
+
+export interface ChangePasswordRequest {
+  current_password: string;
+  new_password: string;
+}
+
+export interface RequestEmailChangeOtpRequest {
+  new_email: string;
+}
+
+export interface ChangeEmailRequest {
+  current_password: string;
+  new_email: string;
+  otp_code: string;
+}

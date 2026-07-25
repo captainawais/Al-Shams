@@ -20,12 +20,15 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from django.db import transaction
 
+from apps.activity.constants import ACTION_CHECKOUT
+from apps.activity.services import record_activity
 from apps.catalog.models import Product
+from apps.company.models import Company
 from apps.core.exceptions import BusinessRuleError
 from apps.inventory import services as inventory_services
 from apps.inventory.models import MovementType
 from apps.parties import services as party_services
-from apps.parties.models import Customer
+from apps.parties.models import Customer, PartyStatus
 from apps.sales.models import (
     DocumentStatus,
     PaymentMode,
@@ -78,6 +81,9 @@ def checkout(
         raise BusinessRuleError("A sale must have at least one line.", code="empty_sale")
 
     warehouse = inventory_services.get_default_warehouse()
+    # Resolved once per checkout, not per line — a per-line singleton lookup
+    # inside this loop would be a needless query multiplied by cart size.
+    enforce_negative_guard = Company.get_instance().warn_negative_stock
 
     line_gross_totals = [_round2(line.quantity * line.unit_price) for line in lines]
     subtotal = _round2(sum(line_gross_totals, Decimal("0")))
@@ -102,6 +108,12 @@ def checkout(
         raise BusinessRuleError(
             "A walk-in sale cannot carry a balance due — select a customer for credit.",
             code="walk_in_requires_full_payment",
+        )
+
+    if balance_due > 0 and customer is not None and customer.status == PartyStatus.BLOCKED:
+        raise BusinessRuleError(
+            f"{customer.name} is blocked and cannot be sold to on credit.",
+            code="customer_blocked",
         )
 
     if len(payments) > 1:
@@ -156,6 +168,7 @@ def checkout(
             movement_type=MovementType.SALE,
             reference=sale.invoice_no,
             performed_by=performed_by,
+            enforce_negative_guard=enforce_negative_guard,
         )
 
     if customer is not None and balance_due > 0:
@@ -165,6 +178,10 @@ def checkout(
             customer, balance_due, reference=sale.invoice_no, description=f"Sale {sale.invoice_no}",
         )
 
+    record_activity(
+        user=performed_by, action=ACTION_CHECKOUT, resource="Sale", resource_id=sale.id,
+        description=f"Checkout {sale.invoice_no} total {sale.grand_total}",
+    )
     return sale
 
 

@@ -1,6 +1,6 @@
 {
   "name": "smart-pos-software-desktop",
-  "version": "1.0.2",
+  "version": "1.0.5",
   "description": "Smart POS Software — desktop application",
   "main": "main.js",
   "private": true,

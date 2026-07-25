@@ -168,6 +168,39 @@ class TestInventoryMovements:
         stock.refresh_from_db()
         assert stock.quantity == Decimal("40.00")
 
+    def test_enforce_negative_guard_false_allows_oversell(self, product, warehouse):
+        """`enforce_negative_guard=False` is the wiring `Company.warn_negative_stock`
+        threads through — off means the Owner has chosen to allow negative stock."""
+        apply_movement(
+            product=product, warehouse=warehouse, quantity=Decimal("10.00"),
+            unit="kg", movement_type=MovementType.PURCHASE, reference="PO-1",
+        )
+
+        apply_movement(
+            product=product, warehouse=warehouse, quantity=-Decimal("30.00"),
+            unit="kg", movement_type=MovementType.SALE, reference="INV-1",
+            enforce_negative_guard=False,
+        )
+
+        stock = product.stock_entries.get(warehouse=warehouse)
+        assert stock.quantity == Decimal("-20.00")
+
+    def test_enforce_negative_guard_true_still_blocks(self, product, warehouse):
+        """The default (`True`) preserves today's behavior — nothing regresses
+        for a caller that doesn't opt in to allowing negative stock."""
+        apply_movement(
+            product=product, warehouse=warehouse, quantity=Decimal("10.00"),
+            unit="kg", movement_type=MovementType.PURCHASE, reference="PO-1",
+        )
+
+        with pytest.raises(BusinessRuleError) as exc_info:
+            apply_movement(
+                product=product, warehouse=warehouse, quantity=-Decimal("30.00"),
+                unit="kg", movement_type=MovementType.SALE, reference="INV-1",
+                enforce_negative_guard=True,
+            )
+        assert exc_info.value.code == "insufficient_stock"
+
     def test_movement_creates_history(self, product, warehouse):
         """Test that movements are recorded in history."""
         apply_movement(

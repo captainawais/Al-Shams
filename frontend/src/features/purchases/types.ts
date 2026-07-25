@@ -59,6 +59,15 @@ export interface PurchaseInput {
   note?: string | null;
 }
 
+/** Payload for creating a draft PO — priced, but nothing posted yet (no payment). */
+export type PurchaseDraftInput = Omit<PurchaseInput, "paid_amount" | "payment_mode">;
+
+/** Payload for receiving a draft PO — posts stock and the supplier ledger. */
+export interface PurchaseReceivePayload {
+  paid_amount: number;
+  payment_mode: PaymentMode;
+}
+
 /** A purchase return (debit note) against a purchase. */
 export interface PurchaseReturn {
   id: ID;
@@ -75,4 +84,16 @@ export interface PurchaseReturn {
 
 export interface PurchaseReturnFilters extends MockListParams {
   status?: DocumentStatus;
+}
+
+/** Payload for raising a new purchase return against a completed purchase. */
+export interface PurchaseReturnInput {
+  purchase_id: ID;
+  reason: string;
+  lines: Array<{
+    product_id: ID;
+    unit: UnitType;
+    quantity: number;
+    unit_price: number;
+  }>;
 }

@@ -15,6 +15,8 @@ interface AuthContextValue {
   logout: () => Promise<void>;
   /** Permission check against the current user's granted permissions. */
   can: (permission?: Permission) => boolean;
+  /** Re-fetch the current user — used after changing your own email, etc. */
+  refreshUser: () => Promise<void>;
 }
 
 const AuthContext = React.createContext<AuthContextValue | undefined>(undefined);
@@ -83,6 +85,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [user]
   );
 
+  const refreshUser = React.useCallback(async () => {
+    const current = await authService.getCurrentUser();
+    setUser(current);
+  }, []);
+
   const value = React.useMemo<AuthContextValue>(
     () => ({
       user,
@@ -91,8 +98,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       login,
       logout,
       can,
+      refreshUser,
     }),
-    [user, isInitializing, login, logout, can]
+    [user, isInitializing, login, logout, can, refreshUser]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -1,11 +1,12 @@
 import type { ID } from "@/types/common";
 import type { UnitType } from "@/constants/units";
+import type { DocumentLine } from "@/types/trade";
 
 /** How the sale is settled. */
 export type PaymentMethod = "cash" | "card" | "bank_transfer" | "credit";
 
 /** Price tier applied to a line, driven by the selected customer's segment. */
-export type PriceTier = "retail" | "wholesale";
+export type PriceTier = "retail" | "wholesale" | "vip";
 
 /**
  * A line in the POS cart (client-side state).
@@ -33,6 +34,8 @@ export interface CartLine {
    *  customer's tier can reprice without re-fetching the product. */
   retailPrice: number;
   wholesalePrice: number;
+  /** Only meaningful when Settings → Pricing has VIP pricing enabled. */
+  vipPrice: number;
   /** Flat discount amount applied to this line (PKR). */
   discount: number;
   /** Available stock in the base unit, used for soft warnings. */
@@ -79,6 +82,7 @@ export interface PosSaleResponse {
   id: ID;
   invoice_no: string;
   customer_name: string;
+  lines: DocumentLine[];
   subtotal: number;
   discount_total: number;
   tax_amount: number;

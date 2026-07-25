@@ -39,9 +39,15 @@ const initialState: CartState = {
   priceTier: "retail",
 };
 
-/** Price for a product at a given tier and unit. */
+/**
+ * Price for a product at a given tier and unit.
+ *
+ * A tier price of 0 means the owner never set one for this product — falls
+ * back to the retail price rather than charging nothing.
+ */
 export function priceFor(product: Product, tier: PriceTier, unit: UnitType): number {
-  const base = tier === "wholesale" ? product.wholesale_price : product.retail_price;
+  const tierPrice = tier === "wholesale" ? product.wholesale_price : tier === "vip" ? product.vip_price : 0;
+  const base = tier === "retail" ? product.retail_price : tierPrice || product.retail_price;
   // A bag-tracked product priced per bag; selling loose kg derives a per-kg rate.
   if (unit === "kg" && product.base_unit === "bag" && product.bag_weight_kg && product.bag_weight_kg > 0) {
     return Math.round((base / product.bag_weight_kg) * 100) / 100;
@@ -79,6 +85,7 @@ function cartReducer(state: CartState, action: CartAction): CartState {
         unitPrice: priceFor(action.product, state.priceTier, action.unit),
         retailPrice: priceFor(action.product, "retail", action.unit),
         wholesalePrice: priceFor(action.product, "wholesale", action.unit),
+        vipPrice: priceFor(action.product, "vip", action.unit),
         discount: 0,
         availableStock: action.product.stock,
       };
@@ -141,7 +148,8 @@ function cartReducer(state: CartState, action: CartAction): CartState {
         priceTier: action.tier,
         lines: state.lines.map((l) => ({
           ...l,
-          unitPrice: action.tier === "wholesale" ? l.wholesalePrice : l.retailPrice,
+          unitPrice:
+            action.tier === "wholesale" ? l.wholesalePrice : action.tier === "vip" ? l.vipPrice : l.retailPrice,
         })),
       };
 

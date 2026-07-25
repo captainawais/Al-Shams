@@ -12,6 +12,11 @@ export const setupService = {
     return apiGet<SetupStatus>(endpoints.setup.status);
   },
 
+  /** Email a verification code to the prospective Owner's address. */
+  requestOtp(email: string): Promise<{ status: string }> {
+    return apiPost<{ status: string }>(endpoints.setup.requestOtp, { email });
+  },
+
   initialize(input: SetupInitializeInput): Promise<{ status: string }> {
     const form = new FormData();
     form.append("business_name", input.business_name);
@@ -19,7 +24,8 @@ export const setupService = {
     if (input.owner_name) form.append("owner_name", input.owner_name);
     if (input.phone) form.append("phone", input.phone);
     if (input.whatsapp) form.append("whatsapp", input.whatsapp);
-    if (input.email) form.append("email", input.email);
+    form.append("email", input.email);
+    form.append("otp_code", input.otp_code);
     if (input.address) form.append("address", input.address);
     if (input.logo) form.append("logo", input.logo);
     if (input.language) form.append("language", input.language);

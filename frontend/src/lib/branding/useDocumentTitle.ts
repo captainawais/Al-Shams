@@ -18,7 +18,19 @@ export function useDocumentTitle(): void {
 
   useEffect(() => {
     if (data?.locale && data?.currency) {
-      configureFormatting(data.locale, data.currency);
+      configureFormatting(data.locale, data.currency, {
+        symbol: data.currency_symbol,
+        position: data.currency_position,
+        decimalPlaces: data.decimal_places,
+        thousandsSeparator: data.thousands_separator,
+      });
     }
-  }, [data?.locale, data?.currency]);
+  }, [
+    data?.locale,
+    data?.currency,
+    data?.currency_symbol,
+    data?.currency_position,
+    data?.decimal_places,
+    data?.thousands_separator,
+  ]);
 }

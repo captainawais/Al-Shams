@@ -16,7 +16,10 @@ from decimal import Decimal
 from django.db import transaction
 from django.utils import timezone
 
+from apps.activity.constants import ACTION_ADJUSTMENT
+from apps.activity.services import record_activity
 from apps.catalog.models import Product, UnitType
+from apps.company.models import Company
 from apps.core.exceptions import BusinessRuleError
 from apps.inventory.models import MovementType, Stock, StockMovement, Warehouse
 
@@ -124,6 +127,7 @@ def apply_movement(
     note: str | None = None,
     performed_by=None,
     allow_negative: bool = False,
+    enforce_negative_guard: bool = True,
 ) -> StockMovement:
     """
     Apply one signed stock movement and return the recorded row.
@@ -131,6 +135,12 @@ def apply_movement(
     `quantity` is signed and expressed in `unit`: negative decreases stock.
     The Stock row is locked for the duration, so concurrent callers queue rather
     than overwrite each other.
+
+    `enforce_negative_guard` lets a caller resolve `Company.warn_negative_stock`
+    once (outside a per-line loop) and thread the Owner's choice through —
+    turning it off allows the sale/transfer/return to take stock negative
+    instead of being rejected. Defaults to `True` so any caller that doesn't
+    pass it explicitly keeps today's behavior.
     """
     delta_base = convert_to_base_unit(product, quantity, unit)
 
@@ -145,7 +155,12 @@ def apply_movement(
 
     new_quantity = stock.quantity + delta_base
 
-    if new_quantity < 0 and not allow_negative and movement_type in STOCK_GUARDED_TYPES:
+    if (
+        new_quantity < 0
+        and not allow_negative
+        and enforce_negative_guard
+        and movement_type in STOCK_GUARDED_TYPES
+    ):
         available = _format_available(stock, product)
         raise BusinessRuleError(
             f"Not enough stock for {product.name}. Available: {available}.",
@@ -193,6 +208,7 @@ def record_adjustment(
     unit: str,
     reason: str,
     note: str | None = None,
+    reference: str | None = None,
     performed_by=None,
 ) -> StockMovement:
     """
@@ -205,17 +221,23 @@ def record_adjustment(
     if reason == "damage":
         movement_type = MovementType.DAMAGE
 
-    return apply_movement(
+    movement = apply_movement(
         product=product,
         warehouse=warehouse,
         quantity=quantity,
         unit=unit,
         movement_type=movement_type,
+        reference=reference,
         reason=reason,
         note=note,
         performed_by=performed_by,
         allow_negative=True,
     )
+    record_activity(
+        user=performed_by, action=ACTION_ADJUSTMENT, resource="StockMovement", resource_id=movement.id,
+        description=f"Adjusted {product.name}: {quantity} {unit} ({reason})",
+    )
+    return movement
 
 
 @transaction.atomic
@@ -240,9 +262,11 @@ def transfer_stock(
     if quantity <= 0:
         raise BusinessRuleError("Transfer quantity must be greater than zero.", code="invalid_quantity")
 
+    enforce_negative_guard = Company.get_instance().warn_negative_stock
     out_movement = apply_movement(
         product=product, warehouse=source, quantity=-quantity, unit=unit,
         movement_type=MovementType.TRANSFER_OUT, reference=reference, performed_by=performed_by,
+        enforce_negative_guard=enforce_negative_guard,
     )
     in_movement = apply_movement(
         product=product, warehouse=destination, quantity=quantity, unit=unit,

@@ -47,4 +47,6 @@ export const queryKeys = {
   sales: makeResourceKeys("sales"),
   purchases: makeResourceKeys("purchases"),
   users: makeResourceKeys("users"),
+  invoiceTemplates: makeResourceKeys("invoice-templates"),
+  productUnitConversions: makeResourceKeys("product-unit-conversions"),
 } as const;

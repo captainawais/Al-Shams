@@ -2,7 +2,7 @@ import { apiGet, apiPatch, apiPost } from "@/lib/api/client";
 import { endpoints } from "@/lib/api/endpoints";
 import { env } from "@/config/env";
 import { settingsMock } from "./settings.mock";
-import type { BackupRecord, Settings } from "./types";
+import type { BackupRecord, DatabaseInfo, ImportEntity, ImportResult, LogoUploadResponse, Settings } from "./types";
 
 /** Triggers the browser's native save-file dialog for an in-memory blob. */
 function triggerDownload(blob: Blob, filename: string): void {
@@ -32,15 +32,18 @@ export const settingsService = {
     return apiPatch<Settings>(endpoints.settings.company, patch);
   },
 
-  async uploadLogo(file: File): Promise<Settings> {
+  async uploadLogo(file: File): Promise<LogoUploadResponse> {
     if (env.useMocks) {
       const current = await settingsMock.get();
       const url = URL.createObjectURL(file);
-      return settingsMock.update({ company: { ...current.company, logo_url: url } });
+      const updated = await settingsMock.update({
+        company: { ...current.company, logo_url: url, logo_thumbnail_url: url },
+      });
+      return { ...updated, warning: null };
     }
     const form = new FormData();
     form.append("logo", file);
-    return apiPost<Settings>(endpoints.settings.companyLogo, form, {
+    return apiPost<LogoUploadResponse>(endpoints.settings.companyLogo, form, {
       headers: { "Content-Type": "multipart/form-data" },
     });
   },
@@ -66,5 +69,38 @@ export const settingsService = {
   restoreBackup(backup: BackupRecord): Promise<{ status: string }> {
     if (env.useMocks) return Promise.resolve({ status: "restored" });
     return apiPost<{ status: string }>(endpoints.settings.backupRestore(backup.id));
+  },
+
+  sendTestEmail(recipient: string): Promise<{ status: string }> {
+    if (env.useMocks) return settingsMock.sendTestEmail(recipient);
+    return apiPost<{ status: string }>(endpoints.settings.testEmail, { recipient });
+  },
+
+  getDatabaseInfo(): Promise<DatabaseInfo> {
+    if (env.useMocks) {
+      return Promise.resolve({
+        engine: "sqlite3",
+        size_bytes: 18_900_000,
+        django_version: "5.2",
+        migrations_up_to_date: true,
+        pending_migrations: 0,
+      });
+    }
+    return apiGet<DatabaseInfo>(endpoints.settings.databaseInfo);
+  },
+
+  async exportAllData(): Promise<void> {
+    if (env.useMocks) return;
+    const blob = await apiGet<Blob>(endpoints.settings.dataExport, { responseType: "blob" });
+    triggerDownload(blob, "smart-pos-data-export.xlsx");
+  },
+
+  importData(entity: ImportEntity, file: File): Promise<ImportResult> {
+    if (env.useMocks) return Promise.resolve({ created: 0, total: 0, errors: [] });
+    const form = new FormData();
+    form.append("file", file);
+    return apiPost<ImportResult>(endpoints.settings.dataImport(entity), form, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
   },
 };

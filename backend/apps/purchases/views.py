@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from rest_framework import mixins, status, viewsets
+from rest_framework.decorators import action
 from rest_framework.request import Request
 from rest_framework.response import Response
 
@@ -12,7 +13,9 @@ from apps.purchases import services
 from apps.purchases.models import Purchase, PurchaseReturn
 from apps.purchases.serializers import (
     PurchaseDetailSerializer,
+    PurchaseDraftCreateSerializer,
     PurchaseReceiptCreateSerializer,
+    PurchaseReceiveSerializer,
     PurchaseReturnCreateSerializer,
     PurchaseReturnSerializer,
     PurchaseSerializer,
@@ -76,6 +79,51 @@ class PurchaseViewSet(
             performed_by=request.user,
         )
         return Response(PurchaseSerializer(purchase).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=False, methods=["post"], url_path="draft")
+    def draft(self, request: Request) -> Response:
+        """Create a Purchase Order in draft — priced, but posts nothing yet."""
+        serializer = PurchaseDraftCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        purchase = services.create_draft(
+            supplier=data["supplier"],
+            warehouse=data["warehouse"],
+            lines=[
+                ReceiptLine(
+                    product=line["product"],
+                    unit=line["unit"],
+                    quantity=line["quantity"],
+                    unit_price=line["unit_price"],
+                    discount=line.get("discount", 0),
+                )
+                for line in data["lines"]
+            ],
+            order_discount=data["order_discount"],
+            tax_rate=data["tax_rate"],
+            date=data.get("date"),
+            supplier_invoice_no=data.get("supplier_invoice_no"),
+            note=data.get("note"),
+            performed_by=request.user,
+        )
+        return Response(PurchaseSerializer(purchase).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["post"], url_path="receive")
+    def receive(self, request: Request, pk=None) -> Response:
+        """Receive a draft PO — posts stock and the supplier ledger, marks completed."""
+        purchase = self.get_object()
+        serializer = PurchaseReceiveSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        purchase = services.receive_purchase(
+            purchase=purchase,
+            paid_amount=data["paid_amount"],
+            payment_mode=data["payment_mode"],
+            performed_by=request.user,
+        )
+        return Response(PurchaseDetailSerializer(purchase).data, status=status.HTTP_200_OK)
 
 
 class PurchaseReturnViewSet(

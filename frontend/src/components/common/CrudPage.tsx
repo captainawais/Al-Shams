@@ -10,6 +10,7 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
+import { useShortcutHandler } from "@/features/shortcuts/useShortcutHandler";
 import type { ID } from "@/types/common";
 import type { Page } from "@/lib/api/types";
 
@@ -58,6 +59,13 @@ interface CrudPageProps<T extends { id: ID }, TInput> {
   onRowClick?: (row: T) => void;
   /** Additional row actions prepended before Edit/Delete. */
   extraRowActions?: (row: T) => RowAction[];
+  /**
+   * Registers this page's "new" action under a shortcut id from
+   * `features/shortcuts/registry.ts` (e.g. `"inventory.newProduct"`), so
+   * Settings → Keyboard Shortcuts' binding opens the create dialog while
+   * this page is mounted. Omit for pages with no assigned shortcut.
+   */
+  newShortcutId?: string;
 }
 
 /**
@@ -85,6 +93,7 @@ export function CrudPage<T extends { id: ID }, TInput>({
   readOnly = false,
   onRowClick,
   extraRowActions,
+  newShortcutId,
 }: CrudPageProps<T, TInput>) {
   const { t } = useTranslation();
   const [dialog, setDialog] = React.useState<{ open: boolean; mode: "create" | "edit"; entity?: T }>({
@@ -93,8 +102,12 @@ export function CrudPage<T extends { id: ID }, TInput>({
   });
   const [deleteTarget, setDeleteTarget] = React.useState<T | null>(null);
 
-  const openCreate = () => setDialog({ open: true, mode: "create", entity: undefined });
+  const openCreate = React.useCallback(
+    () => setDialog({ open: true, mode: "create", entity: undefined }),
+    []
+  );
   const openEdit = (entity: T) => setDialog({ open: true, mode: "edit", entity });
+  useShortcutHandler(readOnly ? undefined : newShortcutId, openCreate);
 
   const handleSubmit = async (values: TInput) => {
     if (dialog.mode === "edit" && dialog.entity) {

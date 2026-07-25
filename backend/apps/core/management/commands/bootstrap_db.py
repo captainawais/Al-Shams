@@ -10,8 +10,18 @@ working DATABASES connection, because it talks to the PostgreSQL admin
 ("postgres" maintenance) database directly via a raw psycopg connection.
 
 It is intentionally idempotent: re-running it against an already-provisioned
-install detects the existing role/database and leaves them untouched (unless
---force-recreate-user is passed to rotate the app password).
+install (or "connecting to an existing database" from a fresh install)
+detects the existing role/database and leaves the database's data untouched.
+The role's password is always (re)set to match this run's generated/supplied
+`app_db_password` — never left "as-is" — because the very next thing this
+command does is write that same password into `backend/.env`'s
+`DATABASE_URL`; leaving an existing role's real password unchanged while
+writing a different, freshly-generated one to `.env` would silently produce
+a `DATABASE_URL` that can never authenticate. Nothing else ever needs to
+know this role's password (only the app itself connects as it), so rotating
+it on every run is free — and it is exactly what makes "connect to an
+existing database" work at all, since we only hold the PostgreSQL
+*administrator* credentials here, never the app role's original password.
 """
 
 from __future__ import annotations
@@ -52,11 +62,6 @@ class Command(BaseCommand):
             "--app-db-password", default=None, help="Generated automatically when omitted"
         )
         parser.add_argument(
-            "--force-recreate-user",
-            action="store_true",
-            help="Rotate the app role's password even if it already exists",
-        )
-        parser.add_argument(
             "--json", action="store_true", help="Print machine-readable JSON result (for Electron)"
         )
 
@@ -68,7 +73,6 @@ class Command(BaseCommand):
         app_db_name = options["app_db_name"]
         app_db_user = options["app_db_user"]
         app_db_password = options["app_db_password"] or _generate_password()
-        force_recreate = options["force_recreate_user"]
 
         try:
             conn = psycopg.connect(
@@ -97,14 +101,15 @@ class Command(BaseCommand):
                         (app_db_password,),
                     )
                     self.stdout.write(f"Created role '{app_db_user}'.")
-                elif force_recreate:
+                else:
+                    # Always rotate — see the module docstring for why leaving
+                    # an existing role's password untouched here would break
+                    # the DATABASE_URL this command is about to write.
                     cur.execute(
                         f'ALTER ROLE "{app_db_user}" WITH PASSWORD %s',
                         (app_db_password,),
                     )
-                    self.stdout.write(f"Rotated password for existing role '{app_db_user}'.")
-                else:
-                    self.stdout.write(f"Role '{app_db_user}' already exists — leaving password unchanged.")
+                    self.stdout.write(f"Role '{app_db_user}' already existed — password rotated to match.")
 
                 cur.execute("SELECT 1 FROM pg_database WHERE datname = %s", (app_db_name,))
                 db_exists = cur.fetchone() is not None

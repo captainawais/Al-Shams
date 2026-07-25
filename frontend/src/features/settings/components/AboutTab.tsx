@@ -1,7 +1,14 @@
-import { Info, Mail } from "lucide-react";
+import { Database, Info, Mail } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { APP_VERSION } from "@/constants/app";
 import { useAbout } from "@/lib/about/useAbout";
+import { useDatabaseInfo } from "@/features/settings/hooks";
+
+function formatBytes(bytes: number | null): string {
+  if (bytes === null) return "—";
+  const mb = bytes / (1024 * 1024);
+  return mb >= 1 ? `${mb.toFixed(1)} MB` : `${(bytes / 1024).toFixed(0)} KB`;
+}
 
 /**
  * About Software / Help / Contact Support.
@@ -12,6 +19,7 @@ import { useAbout } from "@/lib/about/useAbout";
  */
 export function AboutTab() {
   const { data: about } = useAbout();
+  const { data: dbInfo } = useDatabaseInfo();
 
   return (
     <div className="space-y-4">
@@ -57,6 +65,36 @@ export function AboutTab() {
               {email}
             </a>
           ))}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Database className="h-4 w-4" /> Database
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3 text-sm">
+          <div className="flex justify-between">
+            <span className="text-muted-foreground">Engine</span>
+            <span className="font-medium text-foreground">{dbInfo?.engine}</span>
+          </div>
+          {dbInfo?.size_bytes !== null && dbInfo?.size_bytes !== undefined && (
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Size on disk</span>
+              <span className="font-medium text-foreground">{formatBytes(dbInfo.size_bytes)}</span>
+            </div>
+          )}
+          <div className="flex justify-between">
+            <span className="text-muted-foreground">Django version</span>
+            <span className="font-medium text-foreground">{dbInfo?.django_version}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-muted-foreground">Migrations</span>
+            <span className="font-medium text-foreground">
+              {dbInfo?.migrations_up_to_date ? "Up to date" : `${dbInfo?.pending_migrations} pending`}
+            </span>
+          </div>
         </CardContent>
       </Card>
     </div>

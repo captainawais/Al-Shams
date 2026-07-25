@@ -20,7 +20,7 @@ import { paths } from "@/app/router/paths";
 import { useProducts } from "@/features/products/hooks";
 import { supplierHooks } from "@/features/suppliers/hooks";
 import { warehouseHooks } from "@/features/inventory/hooks";
-import { useCreatePurchase } from "@/features/purchases/hooks";
+import { useCreateDraftPurchase, useCreatePurchase } from "@/features/purchases/hooks";
 import { PurchaseLinesEditor } from "@/features/purchases/components/PurchaseLinesEditor";
 import { purchaseSchema, type PurchaseFormValues } from "@/features/purchases/schemas";
 import type { PaymentMode } from "@/types/trade";
@@ -34,6 +34,7 @@ import type { PaymentMode } from "@/types/trade";
 export default function NewPurchasePage() {
   const navigate = useNavigate();
   const mutation = useCreatePurchase();
+  const draftMutation = useCreateDraftPurchase();
 
   // Master data for the pickers.
   const { filters: productFilters } = useListControls({ pageSize: 200 });
@@ -104,6 +105,35 @@ export default function NewPurchasePage() {
       applyApiErrorsToForm(error, form.setError, [
         "supplier_id", "warehouse_id", "supplier_invoice_no", "date",
         "order_discount", "tax_rate", "paid_amount", "payment_mode", "note",
+      ]);
+    }
+  };
+
+  const submitDraft = async () => {
+    const valid = await form.trigger(["supplier_id", "warehouse_id", "lines", "order_discount", "tax_rate", "date"]);
+    if (!valid) return;
+    const values = form.getValues();
+    try {
+      const purchase = await draftMutation.mutateAsync({
+        supplier_id: Number(values.supplier_id),
+        warehouse_id: Number(values.warehouse_id),
+        supplier_invoice_no: emptyToNull(values.supplier_invoice_no),
+        date: new Date(values.date).toISOString(),
+        lines: values.lines.map((l) => ({
+          product_id: Number(l.product_id),
+          unit: l.unit as UnitType,
+          quantity: Number(l.quantity),
+          unit_price: Number(l.unit_price),
+          discount: Number(l.discount),
+        })),
+        order_discount: Number(values.order_discount),
+        tax_rate: Number(values.tax_rate),
+        note: emptyToNull(values.note),
+      });
+      navigate(paths.purchaseDetail(purchase.id));
+    } catch (error) {
+      applyApiErrorsToForm(error, form.setError, [
+        "supplier_id", "warehouse_id", "supplier_invoice_no", "date", "order_discount", "tax_rate", "note",
       ]);
     }
   };
@@ -318,6 +348,16 @@ export default function NewPurchasePage() {
                 )}
                 <Button type="submit" className="mt-3 w-full" size="lg" loading={mutation.isPending}>
                   <Save className="h-4 w-4" /> Record purchase
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full"
+                  size="lg"
+                  loading={draftMutation.isPending}
+                  onClick={submitDraft}
+                >
+                  Save as draft
                 </Button>
               </CardContent>
             </Card>

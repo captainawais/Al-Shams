@@ -21,7 +21,7 @@ Two ways to run Smart POS Software:
 
 ### Installing the application
 
-1. Run `Smart POS Software Setup 1.0.0.exe`.
+1. Run `Smart POS Software Setup <version>.exe` (e.g. `Smart POS Software Setup 1.0.5.exe`).
 2. Windows SmartScreen may show an "unknown publisher" warning the first
    time (the installer isn't code-signed yet) — click **More info → Run
    anyway** to continue.
@@ -34,18 +34,36 @@ Two ways to run Smart POS Software:
 The first time you start the application, after a one-time dependency setup
 (a few minutes, needs internet), you're asked to choose:
 
-- **Use SQLite (Recommended)** — no installation, no configuration. The app
-  creates and manages its own database file automatically, stored safely on
-  this computer. This is the right choice for almost everyone.
+- **Create a New Database (Recommended)** — no installation, no
+  configuration. The app creates and manages its own fresh SQLite database
+  file automatically, stored safely on this computer. This is the right
+  choice for almost everyone setting up for the first time.
+- **Already have a database file?** — if you're reinstalling, moving to a
+  new computer, or bringing data in from an old installation, use "Connect
+  to an existing database" instead of creating a new one: browse for your
+  existing `.sqlite3` file and the app copies it in and brings it up to
+  date, keeping all your existing products, sales, and customers.
 - **Use PostgreSQL (Advanced)** — for larger, multi-computer setups where
   PostgreSQL is already installed. You'll be asked for the PostgreSQL
   **administrator username and password** (the one you set when installing
   PostgreSQL — usually `postgres`); the app uses it once to create its own
   database and account and never stores it — only its own generated
-  application-database credentials are saved.
+  application-database credentials are saved. If a database with that name
+  already exists on the server, its data is kept, not replaced. You can
+  also optionally restore from a backup file here instead of (or in
+  addition to) connecting to a live server.
 
 Either way, migrations run automatically — you never see or run a single
 SQL or Django command.
+
+### Restoring a database later
+
+If the app is already set up and you need to bring in a different or older
+database — after a mistake, or to move data from another computer — use
+**"Restore a database file"** on the sign-in screen (no need to sign in
+first). Choose the file, confirm, and the app restarts its own backend
+automatically once the restore finishes. This replaces all current data, so
+only use it when you're sure.
 
 ### First launch — set up your business
 

@@ -19,6 +19,11 @@ const columns: DataTableColumn<Category>[] = [
     ),
   },
   {
+    id: "parent",
+    header: "Parent",
+    cell: (c) => c.parent_name ?? <span className="text-muted-foreground">—</span>,
+  },
+  {
     id: "products",
     header: "Products",
     align: "right",
@@ -35,6 +40,11 @@ export default function CategoriesPage() {
   const updateMutation = categoryHooks.useUpdate();
   const removeMutation = categoryHooks.useRemove();
 
+  // A separate, larger fetch just for the parent picker — the main list is
+  // paginated/searched for display, but a parent dropdown needs the full set.
+  const { filters: parentFilters } = useListControls({ pageSize: 200 });
+  const parentQuery = categoryHooks.useList(parentFilters);
+
   return (
     <CrudPage<Category, CategoryInput>
       title="Categories"
@@ -49,7 +59,15 @@ export default function CategoriesPage() {
       onSearchChange={setSearch}
       onPageChange={setPage}
       getRowLabel={(c) => c.name}
-      renderForm={(props) => <NameDescriptionFormDialog {...props} entityLabel="Category" />}
+      renderForm={(props) => (
+        <NameDescriptionFormDialog
+          {...props}
+          entityLabel="Category"
+          parentOptions={(parentQuery.data?.items ?? [])
+            .filter((c) => c.id !== props.initial?.id)
+            .map((c) => ({ id: c.id, name: c.name }))}
+        />
+      )}
     />
   );
 }

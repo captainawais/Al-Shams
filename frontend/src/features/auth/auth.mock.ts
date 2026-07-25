@@ -102,4 +102,40 @@ export const authMock = {
     }
     return delay(undefined, 700);
   },
+
+  /** Always resolves — same enumeration-safe shape as the real endpoint. */
+  async forgotUsername(): Promise<void> {
+    return delay(undefined, 700);
+  },
+
+  async changePassword(currentPassword: string): Promise<void> {
+    const account = MOCK_ACCOUNTS.find((a) => Number(a.id) === currentUserId);
+    if (!account || account.password !== currentPassword) {
+      throw new ApiError({
+        message: "Your current password is incorrect.",
+        status: 400,
+        code: "invalid_credentials",
+        fieldErrors: { current_password: ["Your current password is incorrect."] },
+      });
+    }
+    return delay(undefined, 500);
+  },
+
+  async requestEmailChangeOtp(): Promise<void> {
+    return delay(undefined, 500);
+  },
+
+  async changeEmail(currentPassword: string, newEmail: string): Promise<AuthUser> {
+    const account = MOCK_ACCOUNTS.find((a) => Number(a.id) === currentUserId);
+    if (!account || account.password !== currentPassword) {
+      throw new ApiError({
+        message: "Your current password is incorrect.",
+        status: 400,
+        code: "invalid_credentials",
+        fieldErrors: { current_password: ["Your current password is incorrect."] },
+      });
+    }
+    account.email = newEmail;
+    return delay(stripPassword(account), 500);
+  },
 };

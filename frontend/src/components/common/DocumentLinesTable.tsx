@@ -7,7 +7,16 @@ import type { DocumentLine } from "@/types/trade";
  * Line-item table for any trade document (sales invoice, purchase order, or a
  * return). Read-only: these figures are computed and stored by the backend.
  */
-export function DocumentLinesTable({ lines, loading }: { lines: DocumentLine[]; loading?: boolean }) {
+export function DocumentLinesTable({
+  lines,
+  loading,
+  showReturns,
+}: {
+  lines: DocumentLine[];
+  loading?: boolean;
+  /** Purchase documents only: show returned/remaining-to-return columns. */
+  showReturns?: boolean;
+}) {
   const columns: DataTableColumn<DocumentLine>[] = [
     {
       id: "product",
@@ -52,6 +61,26 @@ export function DocumentLinesTable({ lines, loading }: { lines: DocumentLine[]; 
       align: "right",
       cell: (l) => <span className="font-medium tabular-nums text-foreground">{formatCurrency(l.line_total)}</span>,
     },
+    ...(showReturns
+      ? [
+          {
+            id: "returned",
+            header: "Returned",
+            align: "right" as const,
+            cell: (l: DocumentLine) => (
+              <span className="tabular-nums text-muted-foreground">{formatNumber(l.returned_quantity ?? 0)}</span>
+            ),
+          },
+          {
+            id: "remaining",
+            header: "Remaining",
+            align: "right" as const,
+            cell: (l: DocumentLine) => (
+              <span className="tabular-nums">{formatNumber(l.available_to_return ?? l.quantity)}</span>
+            ),
+          },
+        ]
+      : []),
   ];
 
   return (

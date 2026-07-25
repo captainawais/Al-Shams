@@ -28,6 +28,10 @@ export interface DocumentLine {
   discount: number;
   /** quantity × unit_price − discount, as computed by the backend. */
   line_total: number;
+  /** Purchase lines only: how much of this line has already been returned. */
+  returned_quantity?: number;
+  /** Purchase lines only: how much of this line can still be returned. */
+  available_to_return?: number;
 }
 
 /** Monetary totals carried by every trade document. */

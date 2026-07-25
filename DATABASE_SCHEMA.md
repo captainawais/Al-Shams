@@ -23,7 +23,12 @@ under each app's `migrations/` directory are the actual source of truth.
   (`PO-{30000+id}`), `PurchaseReturn.return_no` (`PR-{1000+id}`),
   `Customer.customer_code` (`CUST-{id:04d}`), `Supplier.supplier_code`
   (`SUP-{id:04d}`) — assigned via a save-then-resave pattern once the row has
-  a primary key.
+  a primary key. **v1.0.4**: the `INV-`/`PO-`/`CUST-`/`SUP-` prefixes for
+  invoices, purchases, customers, and suppliers are each read from
+  `company_company` (`invoice_prefix`/`purchase_prefix`/`customer_prefix`/
+  `supplier_prefix`) at save time rather than hardcoded — changing a prefix
+  in Settings → Numbering only affects rows created afterward. `SR-`/`PR-`
+  (returns) remain hardcoded, unchanged.
 
 ---
 
@@ -42,11 +47,31 @@ Custom user model (`AUTH_USER_MODEL`), username-based.
 | avatar | file | nullable |
 | is_active, is_staff, is_superuser | bool | Django auth flags |
 | date_joined, last_login, created_at, updated_at | datetime | |
+| failed_login_attempts | int | added v1.0.4 — resets to 0 on a successful sign-in |
+| locked_until | datetime | added v1.0.4 — nullable; account rejects even a correct password while this is in the future |
 
 Composite index on `(role, is_active)`. Permissions are **not** stored
 per-user — they are derived from `role` via a static lookup table
 (`apps/accounts/constants.py::ROLE_PERMISSIONS`), so granting a permission to
-a role takes effect for every user with that role immediately.
+a role takes effect for every user with that role immediately. The v1.0.4
+failed-login lockout is deliberately separate from this permission system —
+it only ever blocks sign-in, never changes what a role can do. As of v1.0.5,
+`email` is populated with a real, OTP-verified address for the Owner created
+during Setup (previously `f"{username}@local"` — never a real inbox).
+
+### `accounts_emailotp` (added v1.0.5)
+Not tied to `accounts_user` — must work before an account exists (setup) and
+while verifying a *new* address (email change).
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| email | varchar(254) | indexed, not unique — a purpose+email pair can be reissued |
+| purpose | varchar(20) | `setup_verify`, `email_change` |
+| code_hash | varchar(64) | SHA-256 of the 6-digit code — the plaintext code is never stored |
+| expires_at | datetime | issued with a 10-minute TTL |
+| attempts | int | default 0 — locked out after 5 wrong attempts |
+| consumed_at | datetime | nullable — set once verified; a consumed code can never be reused |
+| created_at | datetime | |
 
 ---
 
@@ -59,6 +84,9 @@ a role takes effect for every user with that role immediately.
 | name_ur | varchar(120) | Urdu name |
 | aliases | jsonb | Roman-Urdu / alternate-spelling search terms |
 | description | text | nullable |
+| image | file | nullable (added v1.0.4) |
+| sort_order | int | default 0 — list ordering is `(sort_order, name)` (added v1.0.4) |
+| parent_id | FK → `catalog_category` (self) | `catalog_category` only, `ON DELETE PROTECT`, nullable — a simple two-level grouping; cycles rejected in the serializer, not the database (added v1.0.4) |
 
 ### `catalog_unit`
 | Field | Type | Notes |
@@ -71,19 +99,42 @@ a role takes effect for every user with that role immediately.
 ### `catalog_product`
 | Field | Type | Notes |
 | --- | --- | --- |
-| sku | varchar(40) | unique |
-| name / name_ur | varchar(150) | |
+| sku | varchar(40) | unique, blank-able as of v1.0.5 — left blank, `Product.save()` auto-generates `SKU-00001`-style code from the row's own primary key on first save |
+| name / name_ur | varchar(150) | if only `name` is given on create and both `name_ur`/`aliases` are blank, v1.0.5 auto-fills them from `apps.core.search.SEARCH_LEXICON` when the name matches a known synonym group (e.g. "Rice" → چاول/chawal) — still editable, never overwrites an explicit value |
 | aliases | jsonb | search lexicon |
+| barcode | varchar(64) | unique, nullable, indexed — scanned EAN/UPC (added v1.0.4) |
 | category_id | FK → `catalog_category` | `ON DELETE PROTECT` |
 | brand_id | FK → `catalog_brand` | `ON DELETE PROTECT` |
+| supplier_id | FK → `parties_supplier` | `ON DELETE SET NULL`, nullable — default supplier for reordering, informational only, not enforced on purchases (added v1.0.4) |
 | base_unit | varchar(16) | choices from `UnitType` |
 | bag_weight_kg | decimal(14,3) | nullable — required only for bag-tracked products |
-| purchase_price, wholesale_price, retail_price | decimal(14,2) | |
-| min_stock | decimal(14,3) | reorder threshold |
+| purchase_price, wholesale_price, retail_price, vip_price | decimal(14,2) | `vip_price` added v1.0.3 — a third, opt-in pricing tier (see `company_company.enable_vip_pricing`) |
+| dealer_price | decimal(14,2) | reference cost from the dealer/distributor — informational only, never used in POS pricing (added v1.0.4) |
+| min_stock | decimal(14,3) | reorder threshold — triggers the low-stock alert |
+| max_stock | decimal(14,3) | nullable — optional upper stocking target, informational only (added v1.0.4) |
+| reorder_level | decimal(14,3) | nullable — distinct from `min_stock`'s low-stock alert (added v1.0.4) |
+| expiry_date | date | nullable — for perishable/pharmacy-style inventory (added v1.0.4) |
+| batch_number | varchar(60) | nullable (added v1.0.4) |
 | image | file | nullable |
 
 `PROTECT` on category/brand: a category with products cannot be deleted,
 preventing an accidental cascade that would orphan pricing history.
+`SET NULL` on `supplier_id`: deleting a supplier never blocks or cascades —
+it just clears the product's default-supplier reference.
+
+### `catalog_product_unit_conversion` (added v1.0.4)
+An optional, named alternate selling unit for a counted (non-weight)
+product — e.g. "1 Carton = 24". Deliberately not another `UnitType` value:
+`base_unit` and every existing unit-aware code path are untouched; this
+table only supplies the ratio/label a client resolves at the input boundary.
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| product_id | FK → `catalog_product` | `ON DELETE CASCADE` |
+| alternate_unit_label | varchar(40) | e.g. `"Carton"`, `"Dozen Box"` |
+| conversion_ratio | decimal(14,3) | 1 alternate unit = this many of the product's `base_unit` |
+
+Unique together: `(product_id, alternate_unit_label)`.
 
 ---
 
@@ -127,10 +178,12 @@ cache of.
 | performed_by_id | FK → `accounts_user` | `ON DELETE SET NULL` |
 
 **Negative-stock guard**: `apply_movement()` locks the `Stock` row
-(`select_for_update`) and refuses to commit a movement of type `sale` or
-`transfer_out` that would take `quantity` below zero. `purchase`,
-`purchase_return`, `sale_return`, and `transfer_in` are never guarded — goods
-physically arriving can never be "too much."
+(`select_for_update`) and — when `company_company.warn_negative_stock` is on
+(the default; actually wired as of v1.0.4, see below) — refuses to commit a
+`sale`, `transfer_out`, or `purchase_return` movement that would take
+`quantity` below zero. `purchase`, `sale_return`, and `transfer_in` are never
+guarded — goods physically arriving can never be "too much." Turning the
+setting off allows any of the guarded movement types to take stock negative.
 
 ---
 
@@ -145,9 +198,17 @@ physically arriving can never be "too much."
 | name, business_name, phone, whatsapp, email, cnic, address, city, notes | | |
 | credit_limit | decimal(14,2) | |
 | outstanding_balance | decimal(14,2) | **cached** — mutated only by `parties.services`, under a row lock |
-| status | varchar(16) | `active`, `inactive` |
+| status | varchar(16) | `active`, `inactive`, `blocked` |
+| blocked_reason | varchar(200) | nullable (added v1.0.5) — free text, shown as a banner on the customer's profile; `sales.services.checkout()` rejects a new credit sale (not a fully-paid one) while `status == blocked` |
+| tags | jsonb | default `[]` (added v1.0.5) — free-form labels, no fixed vocabulary |
 | avatar | file | nullable |
 | registration_date | datetime | |
+
+**Merge** (`POST /customers/{id}/merge/`, added v1.0.5): reassigns the source
+customer's `parties_customer_ledger_entry` and `sales_sale` rows to the
+target, sums `outstanding_balance` into the target, and sets the source's
+`status` to inactive — the source row is deactivated, never deleted, inside
+one `@transaction.atomic` call with both rows locked.
 
 ### `parties_supplier`
 Mirrors `Customer`: `supplier_code` (auto, `SUP-0001`), `outstanding_payable`
@@ -210,11 +271,22 @@ Mirrors `sales_sale`: `purchase_no` (unique, auto `PO-30001`), `supplier_id`
 (PROTECT, **not nullable** — every purchase has a supplier), `warehouse_id`
 (PROTECT), `supplier_invoice_no` (the supplier's own bill number, for
 reconciliation), `date` (plain `DateField`, not datetime), same
-payment/totals fields as `Sale`.
+payment/totals fields as `Sale`. `status` (shared `DocumentStatus` choices)
+gained a real second value in use as of v1.0.4: `draft` — a draft purchase
+has priced, persisted lines but has posted nothing to `inventory_stock` or
+the supplier ledger yet; receiving it (`POST
+purchases/orders/{id}/receive/`) posts both and flips `status` to
+`completed`, reusing the exact same posting helper an immediate receipt
+already used.
 
 ### `purchases_purchaseline` / `purchases_purchasereturn` / `purchases_purchasereturnline`
 Mirror the sales-side equivalents. `PurchaseReturn.return_no` is unique, auto
-`PR-1001`; `purchase_id` is `PROTECT`.
+`PR-1001`; `purchase_id` is `PROTECT`. As of v1.0.5,
+`purchases.services.create_return()` validates each return line's quantity
+against `purchased_quantity − already_returned_quantity` for that
+`(purchase, product)` pair before posting — rejecting an over-return instead
+of silently over-crediting the supplier and over-restocking inventory. This
+is enforced in the service layer, not a database constraint.
 
 ---
 
@@ -245,13 +317,24 @@ which lives in `apps/core/constants.py` instead and is never written here.
 | phone, whatsapp, email, website | varchar/email/url | `whatsapp` added in v1.0.1 |
 | address, city, state, postal_code, country | | |
 | logo | image | uploaded via the Setup Wizard or `POST /settings/company/logo/` (added v1.0.1) |
+| logo_thumbnail | image | 256×256-max, aspect-ratio-preserving derived copy generated server-side via Pillow on every upload (added v1.0.5); non-square or sub-512px source logos get a non-blocking warning back in the upload response, never a rejection |
+| smtp_host, smtp_port, smtp_username, smtp_password, smtp_use_tls, smtp_from_email | varchar/int/varchar/varchar/bool/varchar | added v1.0.5 — outbound SMTP for password-reset/OTP/username-recovery mail; blank `smtp_host` means "use the software's built-in default" (console backend on desktop, so recovery mail is invisible until this is filled in) |
 | receipt_header, receipt_footer | text | printed at the top/bottom of every receipt (added v1.0.1) |
 | printer_name, printer_paper_width, printer_paper_height | | |
 | auto_print, print_logo, print_tax_number, print_copies | bool/bool/bool/int | printer preferences (added v1.0.1) |
 | currency, timezone, locale | | |
-| default_tax_rate, allow_below_cost, enforce_credit_limit, warn_negative_stock, overdue_after_days | | business-rule preferences (added v1.0.1); **persisted but not yet enforced** by the checkout/pricing services — see PROJECT_HANDOVER.md |
+| default_tax_rate, allow_below_cost, enforce_credit_limit, overdue_after_days | | business-rule preferences (added v1.0.1); **persisted but not yet enforced** by the checkout/pricing services — see PROJECT_HANDOVER.md |
+| warn_negative_stock | bool | added v1.0.1, **actually wired into the stock guard as of v1.0.4** — resolved once per checkout/receipt/return (not per line) and threaded through `apply_movement(enforce_negative_guard=...)`; off silently allows a sale/transfer to take stock negative |
 | last_backup | datetime | updated automatically by `backup_db` |
 | auto_backup_enabled, backup_frequency, backup_retention_count | | persisted (added v1.0.1); **nothing yet runs on this schedule** — manual "Back up now" works, see PROJECT_HANDOVER.md |
+| enable_wholesale_pricing | bool | default `true` (added v1.0.3) — gates whether `Product.wholesale_price` is shown/required/validated |
+| enable_vip_pricing | bool | default `false` (added v1.0.3) — gates `Product.vip_price` the same way. Retail is never gated; it is the fallback every tier resolves to. |
+| currency_symbol | varchar(5) | blank by default (added v1.0.4) — blank means "use the standard Intl format for `currency`"; non-blank opts into the four fields below instead |
+| currency_position | varchar(6) | `before` / `after` (added v1.0.4) |
+| decimal_places | int | default 2 (added v1.0.4) |
+| thousands_separator | varchar(1) | default `,` (added v1.0.4) |
+| invoice_prefix, purchase_prefix, customer_prefix, supplier_prefix | varchar(10) | defaults `INV`/`PO`/`CUST`/`SUP` (added v1.0.4) — read by `Sale`/`Purchase`/`Customer`/`Supplier`'s `save()` when assigning a new document number; changing one never renumbers existing rows |
+| notification_toggles | jsonb | default `{}` (added v1.0.4) — keyed by `apps.activity.models.NotificationType`; a missing key means "enabled". Nothing currently emits a `Notification` row, so this has no visible effect yet — see `activity_notification` below. |
 
 `CompanySerializer` (a plain `Serializer`, not `ModelSerializer` — see
 `apps/company/serializers.py`) reshapes this flat table into the nested
@@ -268,7 +351,33 @@ which lives in `apps/core/constants.py` instead and is never written here.
 ### `activity_activitylog`
 `user_id` (`ON DELETE SET NULL` — a log entry outlives the user who caused
 it), `action`, `resource`, `resource_id`, `description`, `ip_address`,
-`created_at`.
+`created_at`. As of v1.0.4 this is populated by every create/update/delete
+through `AuditableModelMixin`, plus explicit calls at login/logout, POS
+checkout, purchase receipt, stock adjustment, and company settings updates —
+previously the table existed but nothing wrote to it.
+
+---
+
+## invoice_templates (added v1.0.3)
+
+### `invoice_templates_template`
+A saved, fully-customized invoice/receipt design (Settings → Invoice
+Designer). Multiple rows, unlike `company_company`'s singleton — a business
+can keep several designs (e.g. one for retail receipts, one for wholesale
+invoices) and switch which is active.
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| name | varchar(80) | owner-given |
+| base_template | varchar(40) | blank-allowed slug of the built-in preset this was seeded from; only used at creation time, never read again afterward |
+| paper_size | varchar(10) | `58mm`, `80mm`, `a4`, `custom` |
+| custom_width_mm, custom_height_mm | int | nullable, only meaningful when `paper_size = custom` |
+| orientation | varchar(10) | `portrait`, `landscape` |
+| direction | varchar(3) | `ltr`, `rtl` — independent of the active UI language |
+| font_family | varchar(10) | `sans`, `serif`, `mono` |
+| base_font_size, line_height, border_style, corner_radius, theme, print_density | | page/style settings |
+| layout | jsonb | the section/field configuration — see API_DOCUMENTATION.md's Invoice Designer section for its shape |
+| is_default | bool | exactly one row should be true — POS receipts and Sale/Purchase print use this one. Enforced via a partial unique constraint plus `save()` auto-demotion, the same pattern `inventory_warehouse.is_default` already uses. |
 
 ---
 

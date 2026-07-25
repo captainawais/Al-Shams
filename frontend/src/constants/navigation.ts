@@ -22,6 +22,7 @@ import {
   ShieldCheck,
   History,
   Settings,
+  FileEdit,
 } from "lucide-react";
 import { paths } from "@/app/router/paths";
 import { PERMISSIONS, type Permission } from "./roles";
@@ -109,6 +110,12 @@ export const NAVIGATION: NavSection[] = [
       { labelKey: "roles", to: paths.roles, icon: ShieldCheck, permission: PERMISSIONS.USER_MANAGE },
       { labelKey: "activityLogs", to: paths.activityLogs, icon: History, permission: PERMISSIONS.USER_MANAGE },
       { labelKey: "settings", to: paths.settings, icon: Settings, permission: PERMISSIONS.SETTINGS_MANAGE },
+      {
+        labelKey: "invoiceDesigner",
+        to: paths.invoiceDesigner,
+        icon: FileEdit,
+        permission: PERMISSIONS.SETTINGS_MANAGE,
+      },
     ],
   },
 ];

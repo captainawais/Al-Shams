@@ -3,6 +3,7 @@
 from django.db import models
 
 from apps.catalog.models import Product
+from apps.company.models import Company
 from apps.core.models import BaseModel, TimeStampedModel
 from apps.inventory.models import Warehouse
 from apps.parties.models import Supplier
@@ -38,7 +39,8 @@ class Purchase(BaseModel):
         is_new = not self.pk
         if is_new:
             super().save(*args, **kwargs)
-            self.purchase_no = f"PO-{30000 + self.id}"
+            prefix = Company.get_instance().purchase_prefix
+            self.purchase_no = f"{prefix}-{30000 + self.id}"
             self.save(update_fields=["purchase_no"])
         else:
             super().save(*args, **kwargs)

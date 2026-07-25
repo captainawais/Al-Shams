@@ -9,6 +9,7 @@ export const paths = {
   // Auth
   login: "/login",
   forgotPassword: "/forgot-password",
+  forgotUsername: "/forgot-username",
   resetPassword: "/reset-password",
 
   // App
@@ -57,6 +58,8 @@ export const paths = {
   users: "/users",
   roles: "/roles",
   settings: "/settings",
+  invoiceDesigner: "/settings/invoice-designer",
+  invoiceDesignerEdit: (id: string | number = ":id") => `/settings/invoice-designer/${id}`,
   notifications: "/notifications",
   activityLogs: "/activity-logs",
 

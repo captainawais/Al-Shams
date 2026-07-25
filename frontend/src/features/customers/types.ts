@@ -29,8 +29,23 @@ export interface Customer extends BaseEntity {
   /** Positive means the customer owes the business (receivable). */
   outstanding_balance: number;
   status: CustomerStatus;
+  /** Free-form labels (VIP, Late Payment, ...) — additive on top of `segment`. */
+  tags: string[];
+  /** Why this customer was blocked — set alongside status="blocked". */
+  blocked_reason: string | null;
   avatar_url: string | null;
   registration_date: ISODateString;
+}
+
+/** Aggregate figures for the customer profile/analytics panel. */
+export interface CustomerSummary {
+  total_purchases: number;
+  total_paid: number;
+  invoice_count: number;
+  average_sale: number;
+  last_purchase_date: string | null;
+  last_payment_date: ISODateString | null;
+  outstanding_balance: number;
 }
 
 /** Create/update payload (mirrors the DRF serializer). */
@@ -47,6 +62,9 @@ export interface CustomerInput {
   city?: string | null;
   credit_limit: number;
   notes?: string | null;
+  tags?: string[];
+  status?: CustomerStatus;
+  blocked_reason?: string | null;
 }
 
 export interface CustomerFilters extends MockListParams {
